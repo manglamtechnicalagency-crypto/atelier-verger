@@ -1,0 +1,175 @@
+'use client';
+
+import { useEffect } from 'react';
+import type { ProductSKU } from '@/config/catalog';
+import { useCartStore } from '@/lib/cart-store';
+import { useSceneBridge } from '@/lib/scene-bridge';
+import { useScrollChoreography } from '@/hooks/useScrollChoreography';
+import { JarIllustrationSvg } from '@/components/ui/JarIllustrationSvg';
+
+export interface ProductHeroProps {
+  sku: ProductSKU;
+}
+
+function formatEur(amount: number): string {
+  return `€${amount.toFixed(2)}`;
+}
+
+export function ProductHero({ sku }: ProductHeroProps) {
+  useScrollChoreography();
+
+  const selectedFormatIndex = useSceneBridge((s) => s.selectedFormatIndex);
+  const webglFailed = useSceneBridge((s) => s.webglFailed);
+  const isTouch = useSceneBridge((s) => s.viewport.isTouch);
+
+  useEffect(() => {
+    const bridge = useSceneBridge.getState();
+    if (bridge.activeSkuId !== sku.id) {
+      bridge.setActiveSku(sku.id);
+      bridge.setFormatIndex(0, sku.formats[0].scaleY);
+    }
+    if (bridge.mode === 'carousel') {
+      bridge.setMode('detail');
+    }
+  }, [sku]);
+
+  const activeFormat = sku.formats[selectedFormatIndex] ?? sku.formats[0];
+
+  const handleSelectFormat = (idx: 0 | 1) => {
+    const fmt = sku.formats[idx];
+    useSceneBridge.getState().setFormatIndex(idx, fmt.scaleY);
+  };
+
+  const handleAddToBag = () => {
+    const cart = useCartStore.getState();
+    cart.addItem(sku, selectedFormatIndex, 1);
+    cart.openDrawer();
+  };
+
+  return (
+    <section
+      aria-label={`${sku.name} hero`}
+      className="relative min-h-[88vh] flex flex-col justify-between px-5 sm:px-8 md:px-12"
+    >
+      {/* Top editorial headline zone — NO z-index on wrappers or <h1> so Line 1 z-[5] sits behind <SceneCanvas /> (z-10) and Line 2 z-20 sits in front */}
+      <div className="mx-auto w-full max-w-[1440px] pt-16 md:pt-[72px]">
+        {/* Mobile micro metadata row */}
+        <div className="relative z-20 mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-ink-muted md:hidden">
+          <span>{sku.category}</span>
+          <span>{sku.origin}</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] md:items-start md:gap-8">
+          {/* Left Category metadata */}
+          <div className="relative z-20 hidden md:block pt-1">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              Category
+            </p>
+            <p className="mt-1 text-xs uppercase tracking-[0.14em] text-ink">
+              {sku.category}
+            </p>
+          </div>
+
+          {/* Split-layer two-line display H1 */}
+          <h1
+            aria-label={sku.name}
+            className="text-center font-serif font-normal text-terracotta leading-[0.92] tracking-[-0.02em] text-[2.25rem] sm:text-5xl md:text-[3.25rem]"
+          >
+            <span data-h1-line="1" className="relative z-[5] block">
+              {sku.titleLines[0]}
+            </span>
+            <span
+              data-h1-line="2"
+              className="relative z-20 block pointer-events-none"
+            >
+              {sku.titleLines[1]}
+            </span>
+          </h1>
+
+          {/* Right Origin metadata */}
+          <div className="relative z-20 hidden md:block pt-1 text-right">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              Origin
+            </p>
+            <p className="mt-1 text-xs uppercase tracking-[0.14em] text-ink">
+              {sku.origin}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 2D Fallback Jar Illustration ONLY rendered if WebGL fails */}
+      {webglFailed && (
+        <div
+          data-testid="webgl-fallback-hero-jar"
+          className="relative z-[15] my-6 flex items-center justify-center"
+        >
+          <JarIllustrationSvg
+            sku={sku}
+            formatIndex={selectedFormatIndex}
+            className="h-64 w-48 sm:h-72 sm:w-56"
+          />
+        </div>
+      )}
+
+      {/* Lower conversion bar */}
+      <div className="relative z-20 mx-auto w-full max-w-[1440px] pb-7 md:pb-10 pointer-events-none">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-end">
+          {/* Subtitle & Touch Orbit Cue */}
+          <div className="text-center sm:text-left">
+            <p className="max-w-sm text-xs leading-relaxed text-ink-muted sm:text-sm">
+              {sku.subtitle}
+            </p>
+            <p
+              data-testid="touch-orbit-cue"
+              className={`mt-1 text-[10px] uppercase tracking-[0.18em] text-cobalt ${
+                isTouch
+                  ? 'block'
+                  : 'block [@media(hover:hover)_and_(pointer:fine)]:hidden'
+              }`}
+            >
+              360° Orbit — drag jar to inspect
+            </p>
+          </div>
+
+          {/* Format selector + Add to Bag */}
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 sm:justify-end">
+            <div
+              role="group"
+              aria-label="Jar format weight"
+              className="inline-flex items-center rounded-full border border-ink/25 bg-cream p-0.5"
+            >
+              {sku.formats.map((fmt, idx) => {
+                const formatIdx = idx as 0 | 1;
+                const isSelected = selectedFormatIndex === formatIdx;
+                return (
+                  <button
+                    key={fmt.label}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectFormat(formatIdx)}
+                    className={`rounded-full px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors ${
+                      isSelected
+                        ? 'bg-ink text-cream'
+                        : 'text-ink hover:bg-ink/5'
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddToBag}
+              className="rounded-full border border-terracotta bg-terracotta px-5 py-2 text-[11px] font-medium uppercase tracking-[0.16em] text-cream transition-colors hover:border-ink hover:bg-ink"
+            >
+              {`Add to Bag — ${formatEur(activeFormat.priceEur)}`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
