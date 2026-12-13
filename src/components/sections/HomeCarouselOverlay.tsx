@@ -105,10 +105,10 @@ export function HomeCarouselOverlay() {
   return (
     <section
       aria-label="Atelier Verger Seasonal Collection"
-      className="relative h-screen w-full overflow-hidden select-none"
+      className="relative flex min-h-screen w-full flex-col justify-between overflow-x-clip select-none"
     >
       {/* Top-band compact editorial caption — stays cleanly above active jar lid */}
-      <div className="relative z-20 mx-auto max-w-[1440px] px-5 pt-16 sm:px-8 md:px-12 md:pt-[72px] pointer-events-none">
+      <div className="relative z-20 mx-auto w-full max-w-[1440px] px-5 pt-16 sm:px-8 md:px-12 md:pt-[72px] pointer-events-none">
         <div
           className={`mx-auto flex max-w-2xl flex-col items-center text-center transition-opacity duration-300 ${
             isTransitioning ? 'opacity-0' : 'opacity-100'
@@ -153,7 +153,7 @@ export function HomeCarouselOverlay() {
       {webglFailed && (
         <div
           data-testid="webgl-fallback-carousel"
-          className="relative z-20 mx-auto mt-6 flex max-w-5xl items-end justify-start sm:justify-center gap-3 overflow-x-auto px-6 py-4 sm:gap-6 pointer-events-auto"
+          className="relative z-20 mx-auto my-auto flex w-full max-w-6xl items-end justify-start gap-3 overflow-x-auto px-4 py-2 snap-x snap-mandatory md:grid md:grid-cols-6 md:items-stretch md:gap-4 md:overflow-visible md:px-8 lg:gap-5 pointer-events-auto"
         >
           {ATELIER_CATALOG.map((sku, idx) => {
             const isActive = sku.id === activeSku.id;
@@ -168,17 +168,17 @@ export function HomeCarouselOverlay() {
                     selectIndex(idx);
                   }
                 }}
-                className={`group flex shrink-0 flex-col items-center rounded-sm border p-3 transition-transform duration-200 ${
+                className={`group flex w-32 shrink-0 snap-start flex-col items-center justify-between rounded-sm border p-3 transition-transform duration-200 md:w-full ${
                   isActive
-                    ? 'scale-105 border-ink bg-cream'
-                    : 'scale-90 border-hairline bg-cream/70 opacity-75 hover:opacity-100'
+                    ? 'scale-[1.03] border-ink bg-cream'
+                    : 'border-hairline bg-cream/70 opacity-80 hover:opacity-100'
                 }`}
               >
                 <JarIllustrationSvg
                   sku={sku}
-                  className="h-36 w-24 sm:h-44 sm:w-32"
+                  className="h-32 w-24 sm:h-36 sm:w-28 md:h-36 md:w-24 lg:h-40 lg:w-28"
                 />
-                <span className="mt-2 font-serif text-sm text-ink">
+                <span className="mt-2 font-serif text-sm leading-tight text-ink">
                   {sku.titleLines[0]}
                 </span>
               </button>
@@ -187,14 +187,15 @@ export function HomeCarouselOverlay() {
         </div>
       )}
 
-      {/* Bottom-anchored Cobalt Rotating Disc (behind 3D jar canvas at z-[5]) */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-[5] flex justify-center overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isTransitioning ? 'translate-y-full' : 'translate-y-0'
-        }`}
-      >
-        <div className="relative h-[200px] w-[520px] sm:h-[220px] sm:w-[640px] md:h-[235px] md:w-[760px]">
+      {/* Bottom-anchored Cobalt Rotating Disc + Controls */}
+      <div className="relative mt-auto w-full pt-2">
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none relative z-[5] flex justify-center overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isTransitioning ? 'translate-y-full' : 'translate-y-0'
+          }`}
+        >
+          <div className="relative h-[215px] w-[520px] sm:h-[250px] sm:w-[640px] md:h-[275px] md:w-[760px]">
           <svg
             ref={wheelSvgRef}
             viewBox="0 0 600 600"
@@ -258,18 +259,18 @@ export function HomeCarouselOverlay() {
               );
             })}
           </svg>
+          </div>
         </div>
-      </div>
 
-      {/* Bottom Interactive Controls: Prev / SKU Index / Touch Orbit Cue / Next */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 transition-all duration-500 ${
-          isTransitioning
-            ? 'translate-y-8 opacity-0'
-            : 'translate-y-0 opacity-100'
-        }`}
-      >
-        <div className="mx-auto flex max-w-[1440px] items-end justify-between px-4 pb-5 sm:px-8 sm:pb-6 md:px-12">
+        {/* Bottom Interactive Controls: Prev / SKU Index / Touch Orbit Cue / Next */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 transition-all duration-500 ${
+            isTransitioning
+              ? 'translate-y-8 opacity-0'
+              : 'translate-y-0 opacity-100'
+          }`}
+        >
+          <div className="mx-auto flex max-w-[1440px] items-end justify-between px-4 pb-5 sm:px-8 sm:pb-6 md:px-12">
           <button
             type="button"
             onClick={() => selectIndex(activeIndex - 1)}
@@ -318,6 +319,7 @@ export function HomeCarouselOverlay() {
           >
             Next
           </button>
+          </div>
         </div>
       </div>
     </section>

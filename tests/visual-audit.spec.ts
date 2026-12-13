@@ -88,6 +88,39 @@ test.describe('ATELIER VERGER — Visual QA Audit Captures', () => {
     );
 
     await page.screenshot({ path: path.join(outDir, 'home.png') });
+
+    // Trigger 2D fallback strip to verify 6-jar grid / mobile scroll + seasonal wheel framing
+    await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      canvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    });
+    const fallbackStrip = page.getByTestId('webgl-fallback-carousel');
+    await expect(fallbackStrip).toBeVisible();
+    await page.waitForTimeout(200);
+
+    const fallbackMetrics = await page.evaluate(() => {
+      const strip = document.querySelector('[data-testid="webgl-fallback-carousel"]');
+      const firstBtn = strip?.querySelector('button');
+      const header = document.querySelector('header');
+      return {
+        stripScrollWidth: strip?.scrollWidth ?? 0,
+        stripClientWidth: strip?.clientWidth ?? 0,
+        firstLeft: firstBtn?.getBoundingClientRect().left ?? -1,
+        headerHeight: header?.getBoundingClientRect().height ?? 0,
+        headerBg: header ? getComputedStyle(header).backgroundColor : '',
+        headerBorderTop: header ? getComputedStyle(header).borderBottomColor : '',
+      };
+    });
+
+    expect(fallbackMetrics.firstLeft).toBeGreaterThanOrEqual(0);
+    expect(Math.round(fallbackMetrics.headerHeight)).toBe(53);
+    if (!testInfo.project.use.isMobile) {
+      expect(fallbackMetrics.stripScrollWidth).toBeLessThanOrEqual(
+        fallbackMetrics.stripClientWidth + 1
+      );
+    }
+
+    await page.screenshot({ path: path.join(outDir, 'home-fallback.png') });
   });
 
   test('2. Capture detail-hero, detail-mid, detail-gallery, detail-cart, detail-crosssell-footer', async ({

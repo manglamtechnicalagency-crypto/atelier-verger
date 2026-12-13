@@ -8,6 +8,7 @@ import { useCartStore } from '@/lib/cart-store';
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const pathname = usePathname();
   const itemCount = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.quantity, 0)
@@ -17,6 +18,15 @@ export function Header() {
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const syncScroll = () => {
+      setIsScrolled(window.scrollY > 8);
+    };
+    syncScroll();
+    window.addEventListener('scroll', syncScroll, { passive: true });
+    return () => window.removeEventListener('scroll', syncScroll);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -31,8 +41,13 @@ export function Header() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-hairline bg-cream/95 pointer-events-auto">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-4 py-3 sm:px-6 md:px-10">
+      <header
+        style={{ backgroundColor: 'rgba(243, 240, 233, 0.92)' }}
+        className={`fixed inset-x-0 top-0 z-40 h-[53px] border-b backdrop-blur-md pointer-events-auto transition-[border-color] duration-200 ${
+          isScrolled ? 'border-ink/12' : 'border-transparent'
+        }`}
+      >
+        <div className="mx-auto grid h-full max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6 md:px-10">
           {/* Left editorial micro-index */}
           <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-ink-muted">
             <span className="hidden sm:inline">N° 06</span>
