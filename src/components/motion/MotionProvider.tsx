@@ -67,6 +67,8 @@ export function MotionProvider({
     if (!pathname) return;
 
     const bridge = useSceneBridge.getState();
+    bridge.setCursorState('default');
+    bridge.setHoveredSku(null);
 
     if (pathname === '/') {
       bridge.setMode('carousel');

@@ -1,10 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import type { ProductSKU } from '@/config/catalog';
 import { useSceneBridge } from '@/lib/scene-bridge';
 import { MoreProductsGrid } from '@/components/sections/MoreProductsGrid';
 import { JarIllustrationSvg } from '@/components/ui/JarIllustrationSvg';
-import { JarThumbnailView } from '@/components/webgl/JarThumbnailView';
+
+const JarThumbnailView = dynamic(
+  () =>
+    import('@/components/webgl/JarThumbnailView').then(
+      (m) => m.JarThumbnailView
+    ),
+  { ssr: false }
+);
 
 export interface CrossSellClientProps {
   currentSku: ProductSKU;

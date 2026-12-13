@@ -52,7 +52,7 @@ export function useScrollChoreography(): void {
         trigger: stageEl,
         start: 'top top',
         end: 'bottom top',
-        scrub: isReducedMotion ? false : 0.6,
+        scrub: isReducedMotion ? false : 0.15,
         onUpdate: (self) => {
           useSceneBridge.getState().setDetailScrollProgress(self.progress);
         },
@@ -67,10 +67,12 @@ export function useScrollChoreography(): void {
       if (!stageEl) return;
       if (!activeStageEl) {
         bindStage(stageEl);
-      } else {
-        computeStageProgress(stageEl);
       }
-      ScrollTrigger.update();
+      if (mediaQuery.matches || !triggerInstance) {
+        computeStageProgress(stageEl);
+      } else {
+        ScrollTrigger.update();
+      }
     };
 
     const handleResize = () => {

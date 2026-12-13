@@ -7,6 +7,9 @@ import { runSharedElementTransition } from '@/lib/lenis-gsap';
 import { useSceneBridge } from '@/lib/scene-bridge';
 import { JarIllustrationSvg } from '@/components/ui/JarIllustrationSvg';
 
+const TICK_ANGLES = Array.from({ length: 48 }, (_, i) => i * 7.5);
+const STEP_DEG = 360 / ATELIER_CATALOG.length;
+
 function formatEur(amount: number): string {
   return `€${amount.toFixed(2)}`;
 }
@@ -14,12 +17,12 @@ function formatEur(amount: number): string {
 export function HomeCarouselOverlay() {
   const router = useRouter();
   const activeSkuId = useSceneBridge((s) => s.activeSkuId);
-  const carouselProgress = useSceneBridge((s) => s.carouselProgress);
   const mode = useSceneBridge((s) => s.mode);
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const isTouch = useSceneBridge((s) => s.viewport.isTouch);
 
   const isNavigatingRef = useRef(false);
+  const wheelSvgRef = useRef<SVGSVGElement | null>(null);
 
   const activeIndex = Math.max(
     0,
@@ -81,9 +84,23 @@ export function HomeCarouselOverlay() {
     };
   }, [activeIndex, navigateToSku, selectIndex]);
 
+  useEffect(() => {
+    const applyWheelTransform = (progress: number) => {
+      if (wheelSvgRef.current) {
+        wheelSvgRef.current.style.transform = `rotate(${-(progress * STEP_DEG)}deg)`;
+      }
+    };
+
+    applyWheelTransform(useSceneBridge.getState().carouselProgress);
+    const unsubscribe = useSceneBridge.subscribe((state, prevState) => {
+      if (state.carouselProgress !== prevState.carouselProgress) {
+        applyWheelTransform(state.carouselProgress);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
   const isTransitioning = mode === 'transitioning';
-  const wheelRotationDeg = -(carouselProgress * (360 / ATELIER_CATALOG.length));
-  const tickAngles = Array.from({ length: 48 }, (_, i) => i * 7.5);
 
   return (
     <section
@@ -136,7 +153,7 @@ export function HomeCarouselOverlay() {
       {webglFailed && (
         <div
           data-testid="webgl-fallback-carousel"
-          className="relative z-20 mx-auto mt-6 flex max-w-5xl items-end justify-center gap-3 overflow-x-auto px-6 py-4 sm:gap-6 pointer-events-auto"
+          className="relative z-20 mx-auto mt-6 flex max-w-5xl items-end justify-start sm:justify-center gap-3 overflow-x-auto px-6 py-4 sm:gap-6 pointer-events-auto"
         >
           {ATELIER_CATALOG.map((sku, idx) => {
             const isActive = sku.id === activeSku.id;
@@ -173,18 +190,15 @@ export function HomeCarouselOverlay() {
       {/* Bottom-anchored Cobalt Rotating Disc (behind 3D jar canvas at z-[5]) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-[5] flex justify-center overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-[5] flex justify-center overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isTransitioning ? 'translate-y-full' : 'translate-y-0'
         }`}
       >
         <div className="relative h-[200px] w-[520px] sm:h-[220px] sm:w-[640px] md:h-[235px] md:w-[760px]">
           <svg
+            ref={wheelSvgRef}
             viewBox="0 0 600 600"
-            className="h-[520px] w-[520px] sm:h-[640px] sm:w-[640px] md:h-[760px] md:w-[760px]"
-            style={{
-              transform: `rotate(${wheelRotationDeg}deg)`,
-              transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
+            className="h-[520px] w-[520px] sm:h-[640px] sm:w-[640px] md:h-[760px] md:w-[760px] will-change-transform"
           >
             <circle cx="300" cy="300" r="292" fill="#2954B8" />
             <circle
@@ -207,7 +221,7 @@ export function HomeCarouselOverlay() {
             />
 
             {/* Radial graduation ticks */}
-            {tickAngles.map((deg, idx) => {
+            {TICK_ANGLES.map((deg, idx) => {
               const isMajor = idx % 8 === 0;
               return (
                 <line
@@ -249,7 +263,7 @@ export function HomeCarouselOverlay() {
 
       {/* Bottom Interactive Controls: Prev / SKU Index / Touch Orbit Cue / Next */}
       <div
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 transition-all duration-500 ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 transition-all duration-500 ${
           isTransitioning
             ? 'translate-y-8 opacity-0'
             : 'translate-y-0 opacity-100'

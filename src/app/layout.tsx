@@ -24,9 +24,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'ATELIER VERGER — Conserverie Artisanale',
+  title: 'ATELIER VERGER — Artisanal Preserves',
   description:
-    'Small-batch fruit preserves, confit vegetables, and orchard condiments jarred in glass in Nancy, Lorraine.',
+    'Small-batch fruit preserves, slow-braised vegetables, and orchard condiments jarred in glass in Nancy, Lorraine.',
 };
 
 export default function RootLayout({

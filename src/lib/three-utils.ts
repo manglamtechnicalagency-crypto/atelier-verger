@@ -323,7 +323,7 @@ export function createWrapLabelTexture(
 
     ctx.fillStyle = 'rgba(28, 27, 24, 0.65)';
     ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('CONSERVERIE ARTISANALE · NANCY', frontX, 94);
+    ctx.fillText('ARTISANAL PRESERVES · NANCY', frontX, 94);
 
     // Band color rule
     ctx.fillStyle = band;
@@ -376,7 +376,7 @@ export function createWrapLabelTexture(
     ctx.fillText(labelConfig.batchCode, margin + 28, 434);
 
     ctx.textAlign = 'center';
-    ctx.fillText(`RÉCOLTE ${labelConfig.harvestYear}`, frontX, 434);
+    ctx.fillText(`HARVEST ${labelConfig.harvestYear}`, frontX, 434);
 
     ctx.textAlign = 'right';
     ctx.font = '700 13px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -401,16 +401,16 @@ export function createWrapLabelTexture(
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
     ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('VALEURS NUTRITIONNELLES MOYENNES / 100g', backInnerLeft, 84);
+    ctx.fillText('NUTRITION FACTS / 100G', backInnerLeft, 84);
 
     const n = labelConfig.nutritionPer100g;
     const rows: [string, string][] = [
-      ['Énergie', `${n.energyKcal} kcal`],
-      ['Matières grasses', `${n.fatGrams.toFixed(1)} g`],
-      ['Glucides', `${n.carbsGrams.toFixed(1)} g`],
-      ['dont sucres', `${n.sugarsGrams.toFixed(1)} g`],
-      ['Protéines', `${n.proteinGrams.toFixed(1)} g`],
-      ['Sel', `${n.saltGrams.toFixed(2)} g`],
+      ['Energy', `${n.energyKcal} kcal`],
+      ['Total Fat', `${n.fatGrams.toFixed(1)} g`],
+      ['Carbohydrates', `${n.carbsGrams.toFixed(1)} g`],
+      ['of which sugars', `${n.sugarsGrams.toFixed(1)} g`],
+      ['Protein', `${n.proteinGrams.toFixed(1)} g`],
+      ['Salt', `${n.saltGrams.toFixed(2)} g`],
     ];
 
     let rowY = 114;
@@ -439,7 +439,7 @@ export function createWrapLabelTexture(
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
     ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('INGRÉDIENTS', backInnerLeft, 304);
+    ctx.fillText('INGREDIENTS', backInnerLeft, 304);
 
     ctx.fillStyle = 'rgba(28, 27, 24, 0.85)';
     ctx.font = '400 12px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -463,12 +463,12 @@ export function createWrapLabelTexture(
     ctx.fillStyle = 'rgba(28, 27, 24, 0.7)';
     ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('14 Rue des Vergers, 54000 Nancy — France', backInnerLeft, 434);
+    ctx.fillText('14 Orchard Lane, 54000 Nancy — France', backInnerLeft, 434);
 
     ctx.fillStyle = ink;
     ctx.font = '700 14px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(`POIDS NET ${formatLabel} e`, backInnerRight, 434);
+    ctx.fillText(`NET WEIGHT ${formatLabel}`, backInnerRight, 434);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

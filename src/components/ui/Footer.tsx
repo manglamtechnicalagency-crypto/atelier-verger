@@ -30,7 +30,7 @@ export function Footer() {
 
           <div className="md:col-span-3">
             <p className="text-[11px] uppercase tracking-[0.2em] text-cream/70">
-              Maison
+              The House
             </p>
             <ul className="mt-4 space-y-2.5 text-sm text-cream/90">
               <li>
@@ -43,7 +43,7 @@ export function Footer() {
                   href="/product/mirabelle-de-lorraine"
                   className="transition-colors hover:text-mustard"
                 >
-                  Copper-Basin Confitures
+                  Copper-Basin Preserves
                 </Link>
               </li>
               <li>
@@ -59,7 +59,7 @@ export function Footer() {
                   href="/product/artichauts-huile-thym"
                   className="transition-colors hover:text-mustard"
                 >
-                  Confit Vegetables
+                  Oil-Cured Vegetables
                 </Link>
               </li>
             </ul>
@@ -68,10 +68,10 @@ export function Footer() {
           <div className="md:col-span-5 flex flex-col justify-between gap-6">
             <div>
               <p className="text-[11px] uppercase tracking-[0.2em] text-cream/70">
-                Conserverie &amp; Tasting Room
+                Preservery &amp; Tasting Room
               </p>
               <p className="mt-4 text-sm leading-relaxed text-cream/90">
-                14 Rue des Vergers, 54000 Nancy — France
+                14 Orchard Lane, 54000 Nancy — France
                 <br />
                 Tuesday to Saturday, 10:00 – 18:30 CET
               </p>
@@ -97,7 +97,7 @@ export function Footer() {
             ATELIER VERGER
           </div>
           <div className="mt-5 flex flex-col gap-2 text-[11px] uppercase tracking-[0.16em] text-cream/65 sm:flex-row sm:items-center sm:justify-between">
-            <span>Conserverie Artisanale · Lorraine &amp; Méditerranée</span>
+            <span>Artisanal Preserves · Lorraine &amp; Mediterranean</span>
             <span>Catalog Archive — 250g &amp; 380g Glass Vessels</span>
           </div>
         </div>

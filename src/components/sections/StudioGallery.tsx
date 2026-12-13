@@ -16,6 +16,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const dragStateRef = useRef({
     active: false,
@@ -26,6 +27,56 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
   });
   const skewRef = useRef({ current: 0, target: 0 });
   const scrollVelocityRef = useRef({ lastLeft: 0, lastTime: 0 });
+  const programmaticTargetRef = useRef<{ index: number; left: number } | null>(null);
+  const programmaticTimeoutRef = useRef<number | null>(null);
+
+  const clearProgrammaticTarget = () => {
+    programmaticTargetRef.current = null;
+    if (programmaticTimeoutRef.current !== null) {
+      window.clearTimeout(programmaticTimeoutRef.current);
+      programmaticTimeoutRef.current = null;
+    }
+  };
+
+  const scheduleProgrammaticTimeout = (delayMs: number) => {
+    if (programmaticTimeoutRef.current !== null) {
+      window.clearTimeout(programmaticTimeoutRef.current);
+    }
+    programmaticTimeoutRef.current = window.setTimeout(() => {
+      programmaticTargetRef.current = null;
+      programmaticTimeoutRef.current = null;
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const handleScrollEnd = () => {
+      const target = programmaticTargetRef.current;
+      if (!target) return;
+
+      clearProgrammaticTarget();
+      if (track.clientWidth === 0) return;
+
+      const settledIndex =
+        Math.abs(track.scrollLeft - target.left) <= 8
+          ? target.index
+          : Math.max(
+              0,
+              Math.min(TOTAL_PANELS - 1, Math.round(track.scrollLeft / track.clientWidth))
+            );
+      setActiveIndex(settledIndex);
+    };
+
+    track.addEventListener('scrollend', handleScrollEnd);
+    return () => {
+      track.removeEventListener('scrollend', handleScrollEnd);
+      if (programmaticTimeoutRef.current !== null) {
+        window.clearTimeout(programmaticTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -67,6 +118,13 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
     if (!track) return;
 
     const targetLeft = clamped * track.clientWidth;
+    clearProgrammaticTarget();
+
+    if (!reducedMotion && Math.abs(track.scrollLeft - targetLeft) > 8) {
+      programmaticTargetRef.current = { index: clamped, left: targetLeft };
+      scheduleProgrammaticTimeout(2200);
+    }
+
     track.scrollTo({
       left: targetLeft,
       behavior: reducedMotion ? 'auto' : 'smooth',
@@ -88,6 +146,17 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
       skewRef.current.target = computeVelocitySkew(velocity);
     }
 
+    const target = programmaticTargetRef.current;
+    if (target) {
+      if (Math.abs(track.scrollLeft - target.left) <= 8) {
+        clearProgrammaticTarget();
+        setActiveIndex(target.index);
+      } else {
+        scheduleProgrammaticTimeout(400);
+      }
+      return;
+    }
+
     const nextIdx = Math.round(track.scrollLeft / track.clientWidth);
     const clamped = Math.max(0, Math.min(TOTAL_PANELS - 1, nextIdx));
     if (clamped !== activeIndex) {
@@ -96,6 +165,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    clearProgrammaticTarget();
     if (event.pointerType === 'touch') return;
     const track = trackRef.current;
     if (!track) return;
@@ -107,6 +177,8 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
       lastX: event.clientX,
       lastTime: performance.now(),
     };
+    setIsDragging(true);
+    track.style.scrollBehavior = 'auto';
     track.setPointerCapture(event.pointerId);
   };
 
@@ -134,9 +206,13 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
     const drag = dragStateRef.current;
     if (!drag.active) return;
     drag.active = false;
+    setIsDragging(false);
     const track = trackRef.current;
-    if (track && track.hasPointerCapture(event.pointerId)) {
-      track.releasePointerCapture(event.pointerId);
+    if (track) {
+      track.style.scrollBehavior = '';
+      if (track.hasPointerCapture(event.pointerId)) {
+        track.releasePointerCapture(event.pointerId);
+      }
     }
   };
 
@@ -206,15 +282,20 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
         <div
           ref={trackRef}
           onScroll={handleScroll}
+          onWheel={clearProgrammaticTarget}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="mt-8 flex snap-x snap-mandatory overflow-x-auto scroll-smooth cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={`mt-8 flex overflow-x-auto cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            isDragging
+              ? 'snap-none'
+              : 'snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto'
+          }`}
         >
           <div
             ref={skewTargetRef}
-            className="flex w-full shrink-0 transition-transform duration-100 will-change-transform"
+            className="flex w-full shrink-0 will-change-transform"
           >
             {/* Panel 1: Harvest & Provenance */}
             <article className="w-full shrink-0 snap-start grid grid-cols-1 gap-8 border border-hairline p-6 sm:p-10 md:grid-cols-12 md:items-center">

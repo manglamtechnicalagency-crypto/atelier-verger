@@ -52,7 +52,10 @@ export function CartDrawer() {
       />
 
       {/* Right drawer panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-cream text-ink">
+      <aside
+        data-cart-drawer
+        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-cream text-ink"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-hairline px-6 py-5">
           <div>

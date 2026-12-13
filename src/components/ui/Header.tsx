@@ -137,11 +137,14 @@ export function Header() {
             className="fixed inset-0 bg-ink/35"
           />
 
-          <nav className="relative z-10 flex h-full w-full max-w-md flex-col justify-between border-l border-hairline bg-cream p-6 sm:p-8 overflow-y-auto">
+          <nav
+            data-nav-drawer
+            className="relative z-10 flex h-full w-full max-w-md flex-col justify-between border-l border-hairline bg-cream p-6 sm:p-8 overflow-y-auto"
+          >
             <div>
               <div className="flex items-center justify-between border-b border-hairline pb-4">
                 <span className="text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-                  Catalogue Index
+                  Catalog Index
                 </span>
                 <button
                   type="button"
@@ -159,7 +162,7 @@ export function Header() {
                   onClick={() => setMenuOpen(false)}
                   className="group flex items-baseline justify-between py-1 font-serif text-3xl text-ink transition-colors hover:text-terracotta"
                 >
-                  <span>La Collection</span>
+                  <span>The Collection</span>
                   <span className="font-sans text-[11px] uppercase tracking-[0.16em] text-ink-muted">
                     00
                   </span>
@@ -215,7 +218,7 @@ export function Header() {
                 Atelier Verger — Nancy
               </p>
               <p className="mt-1">
-                14 Rue des Vergers, 54000 Nancy, France. Open copper-basin
+                14 Orchard Lane, 54000 Nancy, France. Open copper-basin
                 preserves prepared in small seasonal lots.
               </p>
               <a

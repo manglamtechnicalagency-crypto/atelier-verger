@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import {
   Environment,
   Lightformer,
@@ -42,19 +42,53 @@ class WebGLErrorBoundary extends Component<
   }
 }
 
+function RootRenderer() {
+  useFrame(({ gl, scene, camera, size }) => {
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const aspect = size.width / Math.max(1, size.height);
+      if (Math.abs(camera.aspect - aspect) > 1e-4) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+    }
+    gl.setViewport(0, 0, size.width, size.height);
+    gl.setScissorTest(false);
+    gl.render(scene, camera);
+  }, 1);
+
+  return null;
+}
+
 function StudioBackdropPlane() {
-  const backdrop = useMemo(() => createStudioBackdropMaterial(0.55), []);
+  const initialBackdrop = useMemo(() => createStudioBackdropMaterial(0.55), []);
+  const backdropRef = useRef(initialBackdrop);
+  const meshRef = useRef<THREE.Mesh | null>(null);
+  const disposedRef = useRef(false);
 
   useEffect(() => {
+    if (disposedRef.current) {
+      const fresh = createStudioBackdropMaterial(0.55);
+      backdropRef.current = fresh;
+      disposedRef.current = false;
+      if (meshRef.current) {
+        meshRef.current.material = fresh.material;
+      }
+    }
     return () => {
-      backdrop.dispose();
+      disposedRef.current = true;
+      backdropRef.current.dispose();
     };
-  }, [backdrop]);
+  }, []);
 
   return (
-    <mesh position={[0, 0, -4.5]} scale={[18, 12, 1]} renderOrder={-10}>
+    <mesh
+      ref={meshRef}
+      position={[0, 0, -4.5]}
+      scale={[18, 12, 1]}
+      renderOrder={-10}
+    >
       <planeGeometry args={[1, 1]} />
-      <primitive object={backdrop.material} attach="material" />
+      <primitive object={backdropRef.current.material} attach="material" />
     </mesh>
   );
 }
@@ -76,14 +110,15 @@ export function SceneCanvas() {
     };
   }, []);
 
-  if (!appRoot || webglFailed) {
+  if (!appRoot) {
     return null;
   }
 
   return (
     <WebGLErrorBoundary>
-      <div className="h-full w-full pointer-events-none">
+      <div className={webglFailed ? 'hidden' : 'h-full w-full pointer-events-none'}>
         <Canvas
+          frameloop={webglFailed ? 'never' : 'always'}
           eventSource={appRoot}
           eventPrefix="client"
           dpr={isLowPower ? [1, 1.25] : [1, 2]}
@@ -97,6 +132,18 @@ export function SceneCanvas() {
           onCreated={({ gl }) => {
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = 1.05;
+            gl.transmissionResolutionScale = 0.5;
+
+            const rawGl = gl.getContext();
+            const debugInfo = rawGl.getExtension('WEBGL_debug_renderer_info');
+            const rendererStr = String(
+              (debugInfo
+                ? rawGl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+                : rawGl.getParameter(rawGl.RENDERER)) ?? ''
+            );
+            if (/swiftshader|llvmpipe|software|mesa offscreen/i.test(rendererStr)) {
+              useSceneBridge.getState().setLowPower(true);
+            }
 
             const domElement = gl.domElement;
             canvasElRef.current = domElement;
@@ -136,6 +183,8 @@ export function SceneCanvas() {
           }}
         >
           <PerformanceMonitor
+            ms={100}
+            iterations={2}
             onDecline={() => useSceneBridge.getState().setLowPower(true)}
             bounds={(refreshrate) => [
               Math.min(40, refreshrate * 0.65),
@@ -197,6 +246,7 @@ export function SceneCanvas() {
           <StudioBackdropPlane />
           <PolarCarouselScene />
           <ProductDetailScene />
+          <RootRenderer />
           <View.Port />
         </Canvas>
       </div>

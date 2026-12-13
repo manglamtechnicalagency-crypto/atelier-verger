@@ -138,6 +138,12 @@ export function ProductDetailScene() {
     const vh =
       bridge.viewport.height > 0 ? bridge.viewport.height : size.height;
     const aspect = vw / Math.max(1, vh);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      if (Math.abs(camera.aspect - aspect) > 1e-4) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+    }
     const d = aspect < 0.75 ? 7.4 : 6.6;
 
     if (bridge.mode === 'detail') {
@@ -148,7 +154,7 @@ export function ProductDetailScene() {
 
     const h = 2 * Math.tan(HALF_FOV_RAD) * d;
     const w = h * aspect;
-    const restY = -0.14 * h;
+    const restY = -0.06 * h;
 
     if (bridge.mode === 'transitioning') {
       const transT = THREE.MathUtils.clamp(bridge.transitionProgress, 0, 1);
@@ -192,15 +198,24 @@ export function ProductDetailScene() {
 
       SCRATCH_VEC3_A.set(bx, by, bz);
 
-      // Post-detail exit ramp so hero jar never floats over lower sections
-      if (t >= 0.96) {
-        const exitT = Math.min(1, (t - 0.96) / 0.04);
-        SCRATCH_VEC3_A.y -= exitT * 2.6;
+      // Clear portrait/mobile editorial copy after hero scrolls off, and exit smoothly before StudioGallery
+      if (aspect < 0.75) {
+        if (t >= 0.14) {
+          const mobileExitT = Math.min(1, (t - 0.14) / 0.2);
+          SCRATCH_VEC3_A.y -= mobileExitT * 3.2;
+        }
+        outerGroup.position.copy(SCRATCH_VEC3_A);
+        outerGroup.rotation.set(-THREE.MathUtils.degToRad(18) * t, 0, 0);
+        outerGroup.visible = t < 0.34;
+      } else {
+        if (t >= 0.72) {
+          const exitT = Math.min(1, (t - 0.72) / 0.16);
+          SCRATCH_VEC3_A.y -= exitT * 3.0;
+        }
+        outerGroup.position.copy(SCRATCH_VEC3_A);
+        outerGroup.rotation.set(-THREE.MathUtils.degToRad(18) * t, 0, 0);
+        outerGroup.visible = t < 0.88;
       }
-
-      outerGroup.position.copy(SCRATCH_VEC3_A);
-      outerGroup.rotation.set(-THREE.MathUtils.degToRad(18) * t, 0, 0);
-      outerGroup.visible = t < 0.99;
       scaleMultRef.current = 1.0;
     }
 
@@ -211,11 +226,15 @@ export function ProductDetailScene() {
       if (Math.abs(spinVelocityRef.current) < 0.001) {
         spinVelocityRef.current = 0;
       }
-      bridge.setDragRotationY(spinAngleRef.current);
+      if (Math.abs(spinAngleRef.current - bridge.dragRotationY) > 0.0005) {
+        bridge.setDragRotationY(spinAngleRef.current);
+      }
     } else if (!isDraggingRef.current) {
       spinAngleRef.current = bridge.dragRotationY;
     }
     spinGroup.rotation.y = spinAngleRef.current;
+
+    outerGroup.updateMatrixWorld(true);
 
     // Project screen bounds & publish mutable debug snapshot without React setState
     const projected = projectJarBounds(jarGroup, camera, vw, vh);

@@ -46,20 +46,20 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
   {
     id: 'mirabelle-de-lorraine',
     slug: 'mirabelle-de-lorraine',
-    category: 'Confitures',
-    name: 'Mirabelle de Lorraine',
-    titleLines: ['Mirabelle', 'de Lorraine'],
+    category: 'Fruit Preserves',
+    name: 'Lorraine Mirabelle Plum',
+    titleLines: ['Lorraine', 'Mirabelle Plum'],
     subtitle: 'Golden orchard plums cooked in copper basins',
-    origin: 'Côtes de Meuse, Lorraine',
+    origin: 'Meuse Hillsides, Lorraine',
     description:
       'Picked by hand in late August along limestone hillsides in Meuse. Halved, pitted, and macerated overnight before a brief reduction in open copper pans to hold the floral honeyed flesh.',
     ingredients: [
-      'Mirabelles de Lorraine IGP (65%)',
+      'Lorraine Mirabelle plums (65%)',
       'Unrefined cane sugar',
       'Fresh lemon juice',
     ],
-    allergens: 'None. Prepared in an atelier handling tree nuts.',
-    tips: 'Warm sourdough toast, buckwheat crêpes, or aged Comté.',
+    allergens: 'None. Prepared in a kitchen handling tree nuts.',
+    tips: 'Warm sourdough toast, buckwheat pancakes, or aged Comté.',
     shelfLife: '24 months unopened; refrigerate and finish within 21 days.',
     formats: [
       { label: '250g', weightGrams: 250, priceEur: 9.5, scaleY: 1.0 },
@@ -74,7 +74,7 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
       bandColor: '#D89B2B',
       inkColor: '#1C1B18',
       accentColor: '#C64B32',
-      subtitleStamp: 'CUISSON AU CHAUDRON',
+      subtitleStamp: 'COPPER-BASIN COOKED',
       nutritionPer100g: {
         energyKcal: 214,
         fatGrams: 0.2,
@@ -88,11 +88,11 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
   {
     id: 'tomates-confites-basilic',
     slug: 'tomates-confites-basilic',
-    category: 'Condiments',
-    name: 'Tomates Confites au Basilic',
-    titleLines: ['Tomates', 'au Basilic'],
+    category: 'Savory Condiments',
+    name: 'Slow-Roasted Tomato & Basil',
+    titleLines: ['Slow-Roasted', 'Tomato & Basil'],
     subtitle: 'Slow-oven plum tomatoes in olive oil and sweet basil',
-    origin: 'Luberon, Provence',
+    origin: 'Luberon Valley, Provence',
     description:
       'Dry-farmed San Marzano and Roma tomatoes halved and dried under low heat for six hours, then packed hot in first-press Haute-Provence olive oil with whole basil leaves and sea salt.',
     ingredients: [
@@ -118,7 +118,7 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
       bandColor: '#A83B29',
       inkColor: '#1C1B18',
       accentColor: '#2954B8',
-      subtitleStamp: 'CONFIT À L’HUILE',
+      subtitleStamp: 'PRESERVED IN OLIVE OIL',
       nutritionPer100g: {
         energyKcal: 248,
         fatGrams: 21.6,
@@ -132,11 +132,11 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
   {
     id: 'poires-williams-safran',
     slug: 'poires-williams-safran',
-    category: 'Fruits au Sirop',
-    name: 'Poires Williams au Safran',
-    titleLines: ['Poires', 'au Safran'],
+    category: 'Poached Fruit',
+    name: 'Saffron Williams Pear',
+    titleLines: ['Saffron', 'Williams Pear'],
     subtitle: 'Poached Rhône pears steeped in saffron light syrup',
-    origin: 'Vallée du Rhône',
+    origin: 'Rhône Valley, France',
     description:
       'Firm Williams pears peeled by hand just before full ripeness and poached gently in a pale cane syrup infused with whole Quercy saffron stigmas and a strip of untreated citron zest.',
     ingredients: [
@@ -162,7 +162,7 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
       bandColor: '#E2B44D',
       inkColor: '#1C1B18',
       accentColor: '#C64B32',
-      subtitleStamp: 'SIROP LÉGER',
+      subtitleStamp: 'LIGHT SAFFRON SYRUP',
       nutritionPer100g: {
         energyKcal: 96,
         fatGrams: 0.1,
@@ -176,15 +176,15 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
   {
     id: 'figues-violettes-sollies',
     slug: 'figues-violettes-sollies',
-    category: 'Confitures',
-    name: 'Figues Violettes de Solliès',
-    titleLines: ['Figues', 'de Solliès'],
+    category: 'Fruit Preserves',
+    name: 'Solliès Violet Fig',
+    titleLines: ['Solliès', 'Violet Fig'],
     subtitle: 'Violet figs simmered whole with cracked black pepper',
     origin: 'Solliès-Pont, Var',
     description:
-      'Late-summer AOP black-violet figs quartered coarsely with seeds intact and reduced with raw beet sugar until glossy, balanced with fresh lemon juice and toasted Tellicherry pepper.',
+      'Late-summer black-violet figs quartered coarsely with seeds intact and reduced with raw beet sugar until glossy, balanced with fresh lemon juice and toasted Tellicherry pepper.',
     ingredients: [
-      'Solliès AOP violet figs (68%)',
+      'Solliès violet figs (68%)',
       'Unrefined sugar',
       'Lemon juice',
       'Tellicherry black pepper',
@@ -205,7 +205,7 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
       bandColor: '#5B2E48',
       inkColor: '#1C1B18',
       accentColor: '#E5AB2E',
-      subtitleStamp: 'RÉCOLTE D’AOÛT',
+      subtitleStamp: 'AUGUST HARVEST',
       nutritionPer100g: {
         energyKcal: 219,
         fatGrams: 0.3,
@@ -219,11 +219,11 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
   {
     id: 'artichauts-huile-thym',
     slug: 'artichauts-huile-thym',
-    category: 'Légumes Confits',
-    name: 'Artichauts à l’Huile & Thym',
-    titleLines: ['Artichauts', 'au Thym'],
+    category: 'Oil-Cured Vegetables',
+    name: 'Artichoke & Wild Thyme',
+    titleLines: ['Artichoke', '& Wild Thyme'],
     subtitle: 'Tender violet baby artichokes trimmed and braised in oil',
-    origin: 'Plaine du Roussillon',
+    origin: 'Roussillon Plain, France',
     description:
       'Young violet artichokes turned by knife within hours of cutting, blanched in white wine vinegar, and conserved with wild garrigue thyme, coriander seed, and cold-pressed olive oil.',
     ingredients: [
@@ -249,7 +249,7 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
       bandColor: '#6E7B42',
       inkColor: '#1C1B18',
       accentColor: '#2954B8',
-      subtitleStamp: 'TOURNÉS À LA MAIN',
+      subtitleStamp: 'HAND-TRIMMED',
       nutritionPer100g: {
         energyKcal: 206,
         fatGrams: 18.4,
@@ -263,11 +263,11 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
   {
     id: 'cerises-noires-itxassou',
     slug: 'cerises-noires-itxassou',
-    category: 'Confitures',
-    name: "Cerises Noires d'Itxassou",
-    titleLines: ['Cerises', "d'Itxassou"],
+    category: 'Fruit Preserves',
+    name: 'Basque Black Cherry',
+    titleLines: ['Basque', 'Black Cherry'],
     subtitle: 'Basque black cherries cooked crisp with orchard pit aroma',
-    origin: 'Itxassou, Pays Basque',
+    origin: 'Itxassou, Basque Country',
     description:
       'Small deep-crimson Xapata cherries from hillside orchards in Labourd. Gently macerated with cane sugar and cooked briefly so berries remain intact in a ruby-dark syrup.',
     ingredients: [
@@ -291,7 +291,7 @@ export const ATELIER_CATALOG: readonly ProductSKU[] = [
       bandColor: '#6A1E28',
       inkColor: '#1C1B18',
       accentColor: '#E5AB2E',
-      subtitleStamp: 'VERGERS DU LABOURD',
+      subtitleStamp: 'BASQUE ORCHARDS',
       nutritionPer100g: {
         energyKcal: 222,
         fatGrams: 0.2,

@@ -224,11 +224,22 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
     };
   }, [onSelectSku]);
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, size }, delta) => {
     const bridge = useSceneBridge.getState();
     if (bridge.mode === 'detail' || bridge.webglFailed) return;
 
     const dt = Math.min(delta, 0.1);
+    const vw = bridge.viewport.width > 0 ? bridge.viewport.width : size.width;
+    const vh =
+      bridge.viewport.height > 0 ? bridge.viewport.height : size.height;
+
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const aspect = vw / Math.max(1, vh);
+      if (Math.abs(camera.aspect - aspect) > 1e-4) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+    }
 
     if (bridge.mode === 'carousel' && Math.abs(camera.position.z - 6.6) > 0.001) {
       camera.position.z = THREE.MathUtils.damp(camera.position.z, 6.6, 10, dt);
@@ -256,7 +267,8 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
         0,
         MAX_INDEX
       );
-      if (Math.abs(rawProgressRef.current - snapIndex) > 0.0005) {
+      const diff = rawProgressRef.current - snapIndex;
+      if (Math.abs(diff) >= 0.0005) {
         rawProgressRef.current = THREE.MathUtils.damp(
           rawProgressRef.current,
           snapIndex,
@@ -267,7 +279,19 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
           rawProgressRef.current = snapIndex;
         }
         lastBridgeProgressRef.current = rawProgressRef.current;
-        bridge.setCarouselProgress(rawProgressRef.current);
+        if (
+          Math.abs(rawProgressRef.current - bridge.carouselProgress) > 0.0005
+        ) {
+          bridge.setCarouselProgress(rawProgressRef.current);
+        }
+      } else if (rawProgressRef.current !== snapIndex) {
+        rawProgressRef.current = snapIndex;
+        if (lastBridgeProgressRef.current !== snapIndex) {
+          lastBridgeProgressRef.current = snapIndex;
+          if (Math.abs(snapIndex - bridge.carouselProgress) > 0.0005) {
+            bridge.setCarouselProgress(snapIndex);
+          }
+        }
       }
       const snapSku = ATELIER_CATALOG[snapIndex];
       if (snapSku && bridge.activeSkuId !== snapSku.id) {
@@ -289,7 +313,9 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
       if (Math.abs(spinVelocityRef.current) < 0.001) {
         spinVelocityRef.current = 0;
       }
-      bridge.setDragRotationY(spinAngleRef.current);
+      if (Math.abs(spinAngleRef.current - bridge.dragRotationY) > 0.0005) {
+        bridge.setDragRotationY(spinAngleRef.current);
+      }
     } else if (!isJarDraggingRef.current) {
       spinAngleRef.current = bridge.dragRotationY;
     }
