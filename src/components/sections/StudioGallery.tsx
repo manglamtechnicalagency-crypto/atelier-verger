@@ -152,7 +152,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
         clearProgrammaticTarget();
         setActiveIndex(target.index);
       } else {
-        scheduleProgrammaticTimeout(400);
+        scheduleProgrammaticTimeout(1200);
       }
       return;
     }

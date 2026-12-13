@@ -38,11 +38,19 @@ export default function RootLayout({
     <html lang="en" className={`${cormorant.variable} ${jakarta.variable}`}>
       <body className="bg-cream text-ink font-sans antialiased">
         <MotionProvider>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2.5 focus:z-50 focus:rounded-full focus:border focus:border-ink focus:bg-cream focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:uppercase focus:tracking-[0.16em] focus:text-ink"
+          >
+            Skip to main content
+          </a>
           <Header />
           <div className="fixed inset-0 z-10 pointer-events-none" aria-hidden="true">
             <SceneCanvasLoader />
           </div>
-          <main className="relative">{children}</main>
+          <main id="main-content" tabIndex={-1} className="relative focus:outline-none">
+            {children}
+          </main>
           <Footer />
           <CartDrawer />
           <FloatingCursor />

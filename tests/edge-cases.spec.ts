@@ -690,4 +690,109 @@ test.describe('ATELIER VERGER — Gate 2 Edge-Case & Regression Suite', () => {
       expect(maxSpread).toBeLessThanOrEqual(2);
     }
   });
+
+  test('13. Accessibility: skip link, semantic landmarks, footer contrast >=4.5:1, and drawer focus traps', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    // 1. First focusable element is Skip to main content -> #main-content
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skipLink).toBeFocused();
+    await expect(skipLink).toHaveAttribute('href', '#main-content');
+    await expect(page.locator('#main-content')).toBeAttached();
+
+    // 2. Semantic footer navigation landmark + contrast >= 4.5:1 on cobalt #2954B8
+    const footerNav = page.locator('footer nav[aria-label="Footer navigation"]');
+    await expect(footerNav).toBeVisible();
+
+    const minFooterContrast = await page.evaluate(() => {
+      const parseRgba = (str: string): [number, number, number, number] => {
+        const m = str.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 1];
+        return [m[0] ?? 0, m[1] ?? 0, m[2] ?? 0, m[3] ?? 1];
+      };
+      const lum = (r: number, g: number, b: number) => {
+        const lin = [r, g, b].map((c) => {
+          const s = c / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+      };
+      const bg = parseRgba(getComputedStyle(document.querySelector('footer')!).backgroundColor);
+      const bgLum = lum(bg[0], bg[1], bg[2]);
+      const labels = Array.from(document.querySelectorAll('footer p, footer span'));
+      let minRatio = 99;
+      for (const el of labels) {
+        if (!el.textContent?.trim()) continue;
+        const fg = parseRgba(getComputedStyle(el).color);
+        const r = fg[0] * fg[3] + bg[0] * (1 - fg[3]);
+        const g = fg[1] * fg[3] + bg[1] * (1 - fg[3]);
+        const b = fg[2] * fg[3] + bg[2] * (1 - fg[3]);
+        const fgLum = lum(r, g, b);
+        const ratio =
+          (Math.max(fgLum, bgLum) + 0.05) / (Math.min(fgLum, bgLum) + 0.05);
+        if (ratio < minRatio) minRatio = ratio;
+      }
+      return minRatio;
+    });
+    expect(minFooterContrast).toBeGreaterThanOrEqual(4.5);
+
+    // 3. Menu drawer: semantic <nav aria-label="Catalog navigation">, focus trap, Escape returns focus to MENU
+    const menuTrigger = page.locator('[data-menu-trigger]');
+    await menuTrigger.focus();
+    await menuTrigger.click();
+
+    const menuDialog = page.getByRole('dialog', { name: 'Atelier navigation menu' });
+    await expect(menuDialog).toBeVisible();
+    await expect(
+      menuDialog.locator('nav[aria-label="Catalog navigation"]')
+    ).toBeVisible();
+
+    const closeMenuBtn = menuDialog.getByRole('button', {
+      name: 'Close menu',
+      exact: true,
+    });
+    await expect(closeMenuBtn).toBeFocused();
+
+    // Shift+Tab from first element wraps to last link inside Menu drawer
+    await page.keyboard.press('Shift+Tab');
+    const lastMenuLink = menuDialog.locator('a').last();
+    await expect(lastMenuLink).toBeFocused();
+
+    // Tab from last link wraps back to Close menu button
+    await page.keyboard.press('Tab');
+    await expect(closeMenuBtn).toBeFocused();
+
+    // Escape closes drawer and returns focus to MENU trigger
+    await page.keyboard.press('Escape');
+    await expect(menuDialog).toBeHidden();
+    await expect(menuTrigger).toBeFocused();
+
+    // 4. Shopping Bag drawer: focus trap + Escape returns focus to BAG trigger
+    const bagTrigger = page.locator('[data-bag-trigger]');
+    await bagTrigger.focus();
+    await bagTrigger.click();
+
+    const bagDialog = page.getByRole('dialog', { name: 'Shopping Bag' });
+    await expect(bagDialog).toBeVisible();
+    const closeBagBtn = bagDialog.getByRole('button', {
+      name: 'Close bag',
+      exact: true,
+    });
+    await expect(closeBagBtn).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    const exploreBtn = bagDialog.getByRole('button', {
+      name: /Explore Preserves/i,
+    });
+    await expect(exploreBtn).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(closeBagBtn).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(bagDialog).toBeHidden();
+    await expect(bagTrigger).toBeFocused();
+  });
 });

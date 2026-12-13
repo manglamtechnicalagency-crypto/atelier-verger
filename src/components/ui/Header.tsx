@@ -1,19 +1,30 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ATELIER_CATALOG } from '@/config/catalog';
 import { CART_STORAGE_KEY, useCartStore } from '@/lib/cart-store';
+import { useDrawerFocusTrap } from '@/hooks/useDrawerFocusTrap';
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const menuPanelRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
   const itemCount = useCartStore((s) =>
     s.items.reduce((sum, item) => sum + item.quantity, 0)
   );
+  const isBagOpen = useCartStore((s) => s.isOpen);
   const openDrawer = useCartStore((s) => s.openDrawer);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  useDrawerFocusTrap({
+    isOpen: menuOpen,
+    containerRef: menuPanelRef,
+    onClose: closeMenu,
+    fallbackTriggerSelector: '[data-menu-trigger]',
+  });
 
   useEffect(() => {
     const store = useCartStore.getState();
@@ -41,17 +52,6 @@ export function Header() {
     window.addEventListener('scroll', syncScroll, { passive: true });
     return () => window.removeEventListener('scroll', syncScroll);
   }, []);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
 
   return (
     <>
@@ -125,6 +125,7 @@ export function Header() {
           <div className="flex items-center justify-end gap-2 sm:gap-3">
             <button
               type="button"
+              data-menu-trigger
               onClick={() => setMenuOpen(true)}
               aria-expanded={menuOpen}
               aria-controls="atelier-menu-drawer"
@@ -134,7 +135,10 @@ export function Header() {
             </button>
             <button
               type="button"
+              data-bag-trigger
               onClick={openDrawer}
+              aria-expanded={isBagOpen}
+              aria-controls="atelier-bag-drawer"
               aria-label={`Open shopping bag, ${itemCount} items`}
               className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-cream transition-colors hover:border-terracotta hover:bg-terracotta"
             >
@@ -161,14 +165,17 @@ export function Header() {
         >
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Close menu backdrop"
             onClick={() => setMenuOpen(false)}
             className="fixed inset-0 bg-ink/35"
           />
 
-          <nav
+          <div
+            ref={menuPanelRef}
+            tabIndex={-1}
             data-nav-drawer
-            className="relative z-10 flex h-full w-full max-w-md flex-col justify-between border-l border-hairline bg-cream p-6 sm:p-8 overflow-y-auto"
+            className="relative z-10 flex h-full w-full max-w-md flex-col justify-between border-l border-hairline bg-cream p-6 sm:p-8 overflow-y-auto focus:outline-none"
           >
             <div>
               <div className="flex items-center justify-between border-b border-hairline pb-4">
@@ -185,61 +192,63 @@ export function Header() {
                 </button>
               </div>
 
-              <div className="mt-6 border-b border-hairline pb-5">
-                <Link
-                  href="/"
-                  onClick={() => setMenuOpen(false)}
-                  className="group flex items-baseline justify-between py-1 font-serif text-3xl text-ink transition-colors hover:text-terracotta"
-                >
-                  <span>The Collection</span>
-                  <span className="font-sans text-[11px] uppercase tracking-[0.16em] text-ink-muted">
-                    00
-                  </span>
-                </Link>
-              </div>
+              <nav aria-label="Catalog navigation">
+                <div className="mt-6 border-b border-hairline pb-5">
+                  <Link
+                    href="/"
+                    onClick={() => setMenuOpen(false)}
+                    className="group flex items-baseline justify-between py-1 font-serif text-3xl text-ink transition-colors hover:text-terracotta"
+                  >
+                    <span>The Collection</span>
+                    <span className="font-sans text-[11px] uppercase tracking-[0.16em] text-ink-muted">
+                      00
+                    </span>
+                  </Link>
+                </div>
 
-              <p className="mt-6 text-[11px] uppercase tracking-[0.18em] text-ink-muted">
-                Six Seasonal Preserves
-              </p>
+                <p className="mt-6 text-[11px] uppercase tracking-[0.18em] text-ink-muted">
+                  Six Seasonal Preserves
+                </p>
 
-              <ul className="mt-3 divide-y divide-hairline">
-                {ATELIER_CATALOG.map((sku, idx) => {
-                  const href = `/product/${sku.slug}`;
-                  const isActive = pathname === href;
-                  return (
-                    <li key={sku.id}>
-                      <Link
-                        href={href}
-                        onClick={() => setMenuOpen(false)}
-                        className="group flex items-center justify-between py-3 transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full border border-ink/20 shrink-0"
-                            style={{ backgroundColor: sku.contentColor }}
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <div
-                              className={`font-serif text-xl leading-tight transition-colors group-hover:text-terracotta ${
-                                isActive ? 'text-terracotta' : 'text-ink'
-                              }`}
-                            >
-                              {sku.name}
-                            </div>
-                            <div className="text-[11px] uppercase tracking-[0.14em] text-ink-muted">
-                              {sku.category} · {sku.origin}
+                <ul className="mt-3 divide-y divide-hairline">
+                  {ATELIER_CATALOG.map((sku, idx) => {
+                    const href = `/product/${sku.slug}`;
+                    const isActive = pathname === href;
+                    return (
+                      <li key={sku.id}>
+                        <Link
+                          href={href}
+                          onClick={() => setMenuOpen(false)}
+                          className="group flex items-center justify-between py-3 transition-colors"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full border border-ink/20 shrink-0"
+                              style={{ backgroundColor: sku.contentColor }}
+                              aria-hidden="true"
+                            />
+                            <div>
+                              <div
+                                className={`font-serif text-xl leading-tight transition-colors group-hover:text-terracotta ${
+                                  isActive ? 'text-terracotta' : 'text-ink'
+                                }`}
+                              >
+                                {sku.name}
+                              </div>
+                              <div className="text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+                                {sku.category} · {sku.origin}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <span className="text-[11px] tabular-nums tracking-[0.14em] text-ink-muted">
-                          0{idx + 1}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <span className="text-[11px] tabular-nums tracking-[0.14em] text-ink-muted">
+                            0{idx + 1}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
             </div>
 
             <div className="mt-8 border-t border-hairline pt-5 text-xs leading-relaxed text-ink-muted">
@@ -257,7 +266,7 @@ export function Header() {
                 atelier@atelierverger.fr
               </a>
             </div>
-          </nav>
+          </div>
         </div>
       )}
     </>

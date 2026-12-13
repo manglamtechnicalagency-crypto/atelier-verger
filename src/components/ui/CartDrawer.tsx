@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCartStore, type CartItem } from '@/lib/cart-store';
+import { useDrawerFocusTrap } from '@/hooks/useDrawerFocusTrap';
 
 type DrawerView = 'bag' | 'inquiry' | 'submitted';
 
@@ -84,6 +85,14 @@ export function CartDrawer() {
   const [copied, setCopied] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [submittedSummary, setSubmittedSummary] = useState<string>('');
+  const drawerPanelRef = useRef<HTMLElement | null>(null);
+
+  useDrawerFocusTrap({
+    isOpen,
+    containerRef: drawerPanelRef,
+    onClose: closeDrawer,
+    fallbackTriggerSelector: '[data-bag-trigger]',
+  });
 
   const subtotal = items.reduce(
     (sum, item) => sum + item.unitPriceEur * item.quantity,
@@ -109,17 +118,8 @@ export function CartDrawer() {
       if (view === 'submitted') {
         setView('bag');
       }
-      return;
     }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeDrawer();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, closeDrawer, view]);
+  }, [isOpen, view]);
 
   if (!isOpen) {
     return null;
@@ -178,6 +178,7 @@ export function CartDrawer() {
 
   return (
     <div
+      id="atelier-bag-drawer"
       role="dialog"
       aria-modal="true"
       aria-label="Shopping Bag"
@@ -186,6 +187,7 @@ export function CartDrawer() {
       {/* Backdrop */}
       <button
         type="button"
+        tabIndex={-1}
         aria-label="Close shopping bag backdrop"
         onClick={closeDrawer}
         className="fixed inset-0 bg-ink/40"
@@ -193,8 +195,10 @@ export function CartDrawer() {
 
       {/* Right drawer panel */}
       <aside
+        ref={drawerPanelRef}
+        tabIndex={-1}
         data-cart-drawer
-        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-cream text-ink"
+        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-hairline bg-cream text-ink focus:outline-none"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-hairline px-6 py-5">
