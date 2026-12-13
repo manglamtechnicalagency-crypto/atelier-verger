@@ -20,7 +20,7 @@ function isInteractiveDomTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
-      'button, a, input, select, textarea, [role="button"], [data-cart-drawer], [data-nav-drawer]'
+      'button, a, input, select, textarea, [role="button"], [data-cart-drawer], [data-nav-drawer], [data-wheel-dial]'
     )
   );
 }
@@ -260,6 +260,7 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
       bridge.mode === 'carousel' &&
       !isBgDraggingRef.current &&
       !isJarDraggingRef.current &&
+      bridge.cursorState !== 'drag' &&
       performance.now() - lastWheelTimeRef.current > 140
     ) {
       const snapIndex = THREE.MathUtils.clamp(

@@ -1,6 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { ATELIER_CATALOG, getSkuById, getSkuBySlug } from '@/config/catalog';
 import { runSharedElementTransition } from '@/lib/lenis-gsap';
@@ -23,6 +29,17 @@ export function HomeCarouselOverlay() {
 
   const isNavigatingRef = useRef(false);
   const wheelSvgRef = useRef<SVGSVGElement | null>(null);
+  const [isDraggingDial, setIsDraggingDial] = useState(false);
+  const [dialDragDeltaPx, setDialDragDeltaPx] = useState(0);
+  const dialDragRef = useRef({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    startProgress: 0,
+    moved: false,
+    startedOnCenterJar: false,
+  });
 
   const activeIndex = Math.max(
     0,
@@ -101,6 +118,107 @@ export function HomeCarouselOverlay() {
   }, []);
 
   const isTransitioning = mode === 'transitioning';
+  const DRAG_STEP_PX = 95;
+  const DRAG_THRESHOLD_PX = 24;
+
+  const handleDialPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (isTransitioning || event.button > 0) return;
+    const target = event.target as Element | null;
+    if (target?.closest('button')) return;
+
+    const bridge = useSceneBridge.getState();
+    const startProgress = Math.max(
+      0,
+      Math.min(ATELIER_CATALOG.length - 1, bridge.carouselProgress)
+    );
+
+    dialDragRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startProgress,
+      moved: false,
+      startedOnCenterJar: Boolean(target?.closest('[data-wheel-center-jar]')),
+    };
+
+    setIsDraggingDial(true);
+    setDialDragDeltaPx(0);
+    bridge.setCursorState('drag');
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleDialPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dialDragRef.current;
+    if (!drag.active || event.pointerId !== drag.pointerId) return;
+
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 5) {
+      drag.moved = true;
+    }
+
+    const clampedOffset = Math.max(-90, Math.min(90, dx));
+    setDialDragDeltaPx(clampedOffset);
+
+    const maxIdx = ATELIER_CATALOG.length - 1;
+    const nextProgress = Math.max(
+      0,
+      Math.min(maxIdx, drag.startProgress - dx / DRAG_STEP_PX)
+    );
+    const nearestIdx = Math.max(0, Math.min(maxIdx, Math.round(nextProgress)));
+    const bridge = useSceneBridge.getState();
+    bridge.setCarouselProgress(nextProgress);
+    const sku = ATELIER_CATALOG[nearestIdx];
+    if (sku && bridge.activeSkuId !== sku.id) {
+      bridge.setActiveSku(sku.id);
+    }
+  };
+
+  const handleDialPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dialDragRef.current;
+    if (!drag.active || event.pointerId !== drag.pointerId) return;
+
+    drag.active = false;
+    setIsDraggingDial(false);
+    setDialDragDeltaPx(0);
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    const bridge = useSceneBridge.getState();
+    bridge.setCursorState('default');
+
+    if (!drag.moved) {
+      const snappedIdx = Math.max(
+        0,
+        Math.min(ATELIER_CATALOG.length - 1, Math.round(drag.startProgress))
+      );
+      selectIndex(snappedIdx);
+      if (webglFailed && drag.startedOnCenterJar) {
+        navigateToSku(activeSku.slug);
+      }
+      return;
+    }
+
+    const dx = event.clientX - drag.startX;
+    const maxIdx = ATELIER_CATALOG.length - 1;
+    const startIdx = Math.max(0, Math.min(maxIdx, Math.round(drag.startProgress)));
+    let targetIdx = Math.max(
+      0,
+      Math.min(maxIdx, Math.round(bridge.carouselProgress))
+    );
+
+    if (Math.abs(dx) >= DRAG_THRESHOLD_PX && targetIdx === startIdx) {
+      targetIdx = Math.max(
+        0,
+        Math.min(maxIdx, startIdx + (dx < 0 ? 1 : -1))
+      );
+    }
+
+    selectIndex(targetIdx);
+  };
 
   return (
     <section
@@ -190,16 +308,32 @@ export function HomeCarouselOverlay() {
       {/* Bottom-anchored Cobalt Rotating Disc + Controls */}
       <div className="relative mt-auto w-full pt-2">
         <div
-          aria-hidden="true"
-          className={`pointer-events-none relative z-[5] flex justify-center overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`relative z-[5] flex justify-center overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isTransitioning ? 'translate-y-full' : 'translate-y-0'
           }`}
         >
-          <div className="relative h-[215px] w-[520px] sm:h-[250px] sm:w-[640px] md:h-[275px] md:w-[760px]">
+          <div
+            data-wheel-dial
+            data-testid="seasonal-wheel-dial"
+            data-dragging={isDraggingDial ? 'true' : 'false'}
+            role="region"
+            aria-label="Interactive seasonal preserve wheel — drag horizontally to switch preserves"
+            onPointerDown={handleDialPointerDown}
+            onPointerMove={handleDialPointerMove}
+            onPointerUp={handleDialPointerUp}
+            onPointerCancel={handleDialPointerUp}
+            style={{ touchAction: 'pan-y' }}
+            className={`relative h-[215px] w-[520px] sm:h-[250px] sm:w-[640px] md:h-[275px] md:w-[760px] pointer-events-auto cursor-grab active:cursor-grabbing select-none transition-transform duration-200 ${
+              isDraggingDial ? 'scale-[1.015]' : 'scale-100'
+            }`}
+          >
           <svg
             ref={wheelSvgRef}
             viewBox="0 0 600 600"
-            className="h-[520px] w-[520px] sm:h-[640px] sm:w-[640px] md:h-[760px] md:w-[760px] will-change-transform"
+            aria-hidden="true"
+            className={`pointer-events-none h-[520px] w-[520px] sm:h-[640px] sm:w-[640px] md:h-[760px] md:w-[760px] will-change-transform ${
+              isDraggingDial ? '' : 'transition-transform duration-300 ease-out'
+            }`}
           >
             <circle cx="300" cy="300" r="292" fill="#2954B8" />
             <circle
@@ -208,8 +342,8 @@ export function HomeCarouselOverlay() {
               r="272"
               fill="none"
               stroke="#F3F0E9"
-              strokeOpacity="0.25"
-              strokeWidth="1"
+              strokeOpacity={isDraggingDial ? 0.55 : 0.25}
+              strokeWidth={isDraggingDial ? '1.6' : '1'}
             />
             <circle
               cx="300"
@@ -217,8 +351,8 @@ export function HomeCarouselOverlay() {
               r="210"
               fill="none"
               stroke="#E5AB2E"
-              strokeOpacity="0.3"
-              strokeWidth="1"
+              strokeOpacity={isDraggingDial ? 0.72 : 0.3}
+              strokeWidth={isDraggingDial ? '1.8' : '1'}
             />
 
             {/* Radial graduation ticks */}
@@ -259,6 +393,27 @@ export function HomeCarouselOverlay() {
               );
             })}
           </svg>
+
+          {/* Center active jar SVG when WebGL is inactive so wheel center is never empty */}
+          {webglFailed && (
+            <div
+              data-wheel-center-jar
+              data-testid="wheel-center-jar"
+              style={{
+                transform: `translate3d(${(dialDragDeltaPx * 0.28).toFixed(1)}px, 0, 0) rotate(${(
+                  dialDragDeltaPx * 0.06
+                ).toFixed(2)}deg) scale(${isDraggingDial ? 1.05 : 1})`,
+              }}
+              className={`absolute inset-x-0 bottom-[62px] sm:bottom-[66px] md:bottom-[68px] flex justify-center pointer-events-auto ${
+                isDraggingDial ? '' : 'transition-transform duration-300 ease-out'
+              }`}
+            >
+              <JarIllustrationSvg
+                sku={activeSku}
+                className="h-20 w-[60px] sm:h-24 sm:w-[72px] md:h-28 md:w-[84px]"
+              />
+            </div>
+          )}
           </div>
         </div>
 
@@ -282,13 +437,22 @@ export function HomeCarouselOverlay() {
 
           <div className="flex flex-col items-center gap-2 pb-0.5 text-center">
             <p
-              className={`text-[10px] uppercase tracking-[0.18em] text-cream/85 ${
+              data-testid="wheel-helper-copy"
+              className={`text-[10px] uppercase tracking-[0.18em] transition-colors ${
+                isDraggingDial
+                  ? 'text-mustard font-medium'
+                  : 'text-cream/85'
+              } ${
                 isTouch
                   ? 'block'
-                  : 'block [@media(hover:hover)_and_(pointer:fine)]:opacity-80'
+                  : 'block [@media(hover:hover)_and_(pointer:fine)]:opacity-85'
               }`}
             >
-              Drag jar to rotate 360°
+              {isDraggingDial
+                ? 'Release to select preserve'
+                : webglFailed
+                  ? 'Drag wheel or use arrows to explore'
+                  : 'Drag jar 360° or swipe wheel'}
             </p>
             <div className="pointer-events-auto flex items-center gap-1.5">
               {ATELIER_CATALOG.map((sku, idx) => {

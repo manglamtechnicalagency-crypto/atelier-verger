@@ -522,4 +522,55 @@ test.describe('ATELIER VERGER — Gate 2 Edge-Case & Regression Suite', () => {
     expect(backHistory).toEqual(['2', '1', '0']);
     await expect(gallery).toHaveAttribute('data-active-panel', '0');
   });
+
+  test('10. Seasonal wheel pointer drag steps preserves & renders center jar in 2D fallback', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator('h1')).toHaveText('Lorraine Mirabelle Plum');
+
+    const dial = page.getByTestId('seasonal-wheel-dial');
+    await expect(dial).toBeVisible();
+    await expect(dial).toHaveCSS('touch-action', 'pan-y');
+
+    const dialBox = await dial.boundingBox();
+    if (!dialBox) throw new Error('seasonal-wheel-dial missing boundingBox');
+
+    const startX = dialBox.x + dialBox.width * 0.5;
+    const startY = dialBox.y + dialBox.height * 0.42;
+
+    // Drag left across threshold on wheel dial in WebGL mode -> SKU 2
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX - 45, startY, { steps: 4 });
+    await expect(dial).toHaveAttribute('data-dragging', 'true');
+    await expect(page.getByTestId('wheel-helper-copy')).toContainText(
+      /Release to select/i
+    );
+    await page.mouse.move(startX - 95, startY, { steps: 4 });
+    await page.mouse.up();
+
+    await expect(page.locator('h1')).toHaveText('Slow-Roasted Tomato & Basil');
+    await expect(dial).toHaveAttribute('data-dragging', 'false');
+
+    // Trigger 2D fallback mode -> center jar renders inside wheel & helper copy updates cleanly
+    await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      canvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    });
+
+    await expect(page.getByTestId('wheel-center-jar')).toBeVisible();
+    await expect(page.getByTestId('wheel-helper-copy')).toHaveText(
+      /Drag wheel or use arrows to explore/i
+    );
+
+    // Drag right in 2D fallback mode -> back to SKU 1
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX + 95, startY, { steps: 6 });
+    await page.mouse.up();
+
+    await expect(page.locator('h1')).toHaveText('Lorraine Mirabelle Plum');
+  });
 });
