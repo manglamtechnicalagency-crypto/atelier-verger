@@ -39,7 +39,7 @@ export function CrossSellClient({ currentSku }: CrossSellClientProps) {
           <JarIllustrationSvg
             sku={sku}
             formatIndex={0}
-            className={`h-40 w-28 transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`h-40 w-28 transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
               isHovered ? 'rotate-[15deg]' : 'rotate-0'
             }`}
           />

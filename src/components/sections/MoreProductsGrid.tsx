@@ -56,9 +56,9 @@ export function MoreProductsGrid({
                 style={{
                   backgroundColor: isHovered ? sku.surfaceTint : undefined,
                 }}
-                className="group flex flex-col justify-between border border-hairline bg-cream p-5 transition-colors duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="group flex flex-col justify-between border border-hairline bg-cream p-5 transition-colors duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
               >
-                <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                <div className="flex shrink-0 items-center justify-between text-[10px] uppercase tracking-[0.18em] text-ink-muted">
                   <span>{sku.category}</span>
                   <span className="tabular-nums text-ink">
                     €{sku.formats[0].priceEur.toFixed(2)}
@@ -66,25 +66,27 @@ export function MoreProductsGrid({
                 </div>
 
                 {/* Transparent thumbnail slot so <View.Port /> inside <SceneCanvas /> (z-10) can render 3D thumbnails cleanly */}
-                <div className="relative my-5 flex h-44 w-full items-center justify-center bg-transparent">
+                <div className="relative my-5 flex h-44 w-full shrink-0 items-center justify-center bg-transparent">
                   {renderThumbnail ? (
                     renderThumbnail(sku, isHovered)
                   ) : (
                     <JarIllustrationSvg
                       sku={sku}
                       formatIndex={0}
-                      className={`h-40 w-28 transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      className={`h-40 w-28 transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
                         isHovered ? 'rotate-[15deg]' : 'rotate-0'
                       }`}
                     />
                   )}
                 </div>
 
-                <div className="border-t border-hairline pt-4">
-                  <h3 className="font-serif text-2xl leading-tight text-ink transition-colors group-hover:text-terracotta">
+                <div className="flex flex-1 flex-col border-t border-hairline pt-4">
+                  <h3 className="min-h-[3.5rem] font-serif text-2xl leading-tight text-ink transition-colors group-hover:text-terracotta motion-reduce:transition-none">
                     {sku.name}
                   </h3>
-                  <p className="mt-1 text-xs text-ink-muted">{sku.origin}</p>
+                  <p className="mt-auto pt-2 text-xs text-ink-muted">
+                    {sku.origin}
+                  </p>
                 </div>
               </Link>
             );

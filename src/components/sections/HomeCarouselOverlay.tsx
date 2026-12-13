@@ -24,8 +24,10 @@ export function HomeCarouselOverlay() {
   const router = useRouter();
   const activeSkuId = useSceneBridge((s) => s.activeSkuId);
   const mode = useSceneBridge((s) => s.mode);
+  const isCanvasReady = useSceneBridge((s) => s.isCanvasReady);
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const isTouch = useSceneBridge((s) => s.viewport.isTouch);
+  const show2dCenterJar = webglFailed || !isCanvasReady;
 
   const isNavigatingRef = useRef(false);
   const wheelSvgRef = useRef<SVGSVGElement | null>(null);
@@ -394,17 +396,19 @@ export function HomeCarouselOverlay() {
             })}
           </svg>
 
-          {/* Center active jar SVG when WebGL is inactive so wheel center is never empty */}
-          {webglFailed && (
+          {/* Center active jar SVG immediately on initial load & when WebGL is inactive */}
+          {show2dCenterJar && (
             <div
               data-wheel-center-jar
-              data-testid="wheel-center-jar"
+              data-testid={
+                webglFailed ? 'wheel-center-jar' : 'initial-wheel-jar-poster'
+              }
               style={{
                 transform: `translate3d(${(dialDragDeltaPx * 0.28).toFixed(1)}px, 0, 0) rotate(${(
                   dialDragDeltaPx * 0.06
                 ).toFixed(2)}deg) scale(${isDraggingDial ? 1.05 : 1})`,
               }}
-              className={`absolute inset-x-0 bottom-[62px] sm:bottom-[66px] md:bottom-[68px] flex justify-center pointer-events-auto ${
+              className={`absolute inset-x-0 bottom-[62px] sm:bottom-[66px] md:bottom-[68px] flex justify-center pointer-events-auto motion-reduce:transition-none motion-reduce:transform-none ${
                 isDraggingDial ? '' : 'transition-transform duration-300 ease-out'
               }`}
             >

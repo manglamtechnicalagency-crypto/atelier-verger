@@ -19,8 +19,10 @@ export function ProductHero({ sku }: ProductHeroProps) {
   useScrollChoreography();
 
   const selectedFormatIndex = useSceneBridge((s) => s.selectedFormatIndex);
+  const isCanvasReady = useSceneBridge((s) => s.isCanvasReady);
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const isTouch = useSceneBridge((s) => s.viewport.isTouch);
+  const show2dHeroJar = webglFailed || !isCanvasReady;
 
   useEffect(() => {
     const bridge = useSceneBridge.getState();
@@ -49,7 +51,7 @@ export function ProductHero({ sku }: ProductHeroProps) {
   return (
     <section
       aria-label={`${sku.name} hero`}
-      className="relative min-h-[88vh] flex flex-col justify-between px-5 sm:px-8 md:px-12"
+      className="relative flex min-h-[640px] sm:min-h-[680px] md:min-h-[min(86vh,760px)] flex-col justify-between px-5 sm:px-8 md:px-12"
     >
       {/* Top editorial headline zone — NO z-index on wrappers or <h1> so Line 1 z-[5] sits behind <SceneCanvas /> (z-10) and Line 2 z-20 sits in front */}
       <div className="mx-auto w-full max-w-[1440px] pt-16 md:pt-[72px]">
@@ -98,22 +100,25 @@ export function ProductHero({ sku }: ProductHeroProps) {
         </div>
       </div>
 
-      {/* 2D Fallback Jar Illustration ONLY rendered if WebGL fails */}
-      {webglFailed && (
-        <div
-          data-testid="webgl-fallback-hero-jar"
-          className="relative z-[15] my-6 flex items-center justify-center"
-        >
-          <JarIllustrationSvg
-            sku={sku}
-            formatIndex={selectedFormatIndex}
-            className="h-64 w-48 sm:h-72 sm:w-56"
-          />
-        </div>
-      )}
+      {/* Fixed-height center stage so swapping initial SVG poster -> WebGL 3D jar causes zero CLS */}
+      <div className="relative z-[15] flex flex-1 items-center justify-center py-2 sm:py-3">
+        {show2dHeroJar && (
+          <div
+            data-testid={
+              webglFailed ? 'webgl-fallback-hero-jar' : 'initial-hero-jar-poster'
+            }
+          >
+            <JarIllustrationSvg
+              sku={sku}
+              formatIndex={selectedFormatIndex}
+              className="h-60 w-44 sm:h-72 sm:w-56"
+            />
+          </div>
+        )}
+      </div>
 
       {/* Lower conversion bar */}
-      <div className="relative z-20 mx-auto w-full max-w-[1440px] pb-7 md:pb-10 pointer-events-none">
+      <div className="relative z-20 mx-auto w-full max-w-[1440px] pb-6 md:pb-8 pointer-events-none">
         <div className="flex flex-col items-center justify-between gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-end">
           {/* Subtitle & Touch Orbit Cue */}
           <div className="text-center sm:text-left">

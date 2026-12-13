@@ -643,4 +643,51 @@ test.describe('ATELIER VERGER — Gate 2 Edge-Case & Regression Suite', () => {
     );
     await expect(page.getByTestId('cart-badge-count')).toHaveText('0');
   });
+
+  test('12. Product detail fallback framing, 2-column details, and aligned From the Same Pantry cards', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/product/mirabelle-de-lorraine', {
+      waitUntil: 'networkidle',
+    });
+
+    // Trigger 2D fallback mode to inspect compact hero stage + 2-column ProductDetails
+    await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      canvas?.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    });
+
+    const fallbackJar = page.getByTestId('webgl-fallback-hero-jar');
+    await expect(fallbackJar).toBeVisible();
+    await expect(fallbackJar).toHaveCSS('opacity', '1');
+
+    const heroBox = await page
+      .getByRole('region', { name: /Lorraine Mirabelle Plum hero/i })
+      .boundingBox();
+    const addBtnBox = await page
+      .getByRole('button', { name: /Add to Bag/i })
+      .boundingBox();
+    if (!heroBox || !addBtnBox) throw new Error('Hero or Add to Bag missing');
+
+    // Hero fits cleanly without 200px+ excess dead space
+    expect(addBtnBox.y + addBtnBox.height).toBeLessThanOrEqual(
+      (page.viewportSize()?.height ?? 900) + 40
+    );
+
+    if (!testInfo.project.use.isMobile) {
+      // 2-column ProductDetails fills right side on lg+ desktop
+      const detailsGridCols = await page
+        .locator('#product-details > div')
+        .evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+      expect(detailsGridCols.split(' ').length).toBeGreaterThanOrEqual(2);
+
+      // All 4 From the Same Pantry cards share identical origin footer baseline
+      const originTops = await page
+        .locator('#more-products a p')
+        .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(originTops.length).toBe(4);
+      const maxSpread = Math.max(...originTops) - Math.min(...originTops);
+      expect(maxSpread).toBeLessThanOrEqual(2);
+    }
+  });
 });
