@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ATELIER_CATALOG } from '@/config/catalog';
-import { useCartStore } from '@/lib/cart-store';
+import { CART_STORAGE_KEY, useCartStore } from '@/lib/cart-store';
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -14,6 +14,20 @@ export function Header() {
     s.items.reduce((sum, item) => sum + item.quantity, 0)
   );
   const openDrawer = useCartStore((s) => s.openDrawer);
+
+  useEffect(() => {
+    const store = useCartStore.getState();
+    store.hydrateFromStorage();
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CART_STORAGE_KEY || event.key === null) {
+        useCartStore.getState().syncFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);

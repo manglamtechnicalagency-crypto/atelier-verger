@@ -573,4 +573,74 @@ test.describe('ATELIER VERGER — Gate 2 Edge-Case & Regression Suite', () => {
 
     await expect(page.locator('h1')).toHaveText('Lorraine Mirabelle Plum');
   });
+
+  test('11. Cart localStorage persistence, corrupted storage recovery, empty CTA, and in-drawer inquiry form', async ({
+    page,
+  }) => {
+    // 1. Empty bag -> Explore Preserves CTA closes drawer, no Inquire button
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Open shopping bag/i }).click();
+    const dialog = page.getByRole('dialog', { name: 'Shopping Bag' });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: /Inquire with Atelier/i })
+    ).toHaveCount(0);
+    await dialog.getByRole('button', { name: /Explore Preserves/i }).click();
+    await expect(dialog).toBeHidden();
+
+    // 2. Corrupted storage value recovers cleanly without runtime errors
+    await page.evaluate(() => {
+      window.localStorage.setItem('atelier-verger-bag-v1', '{broken-json');
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('cart-badge-count')).toHaveText('0');
+
+    // 3. Add item on product page, reload & navigate directly -> persisted in localStorage
+    await page.goto('/product/mirabelle-de-lorraine', {
+      waitUntil: 'networkidle',
+    });
+    await page.getByRole('button', { name: '380g' }).click();
+    await page.getByRole('button', { name: /Add to Bag — €13\.50/i }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Increase quantity' }).click();
+    await expect(page.getByTestId('cart-badge-count')).toHaveText('2');
+    await expect(page.getByTestId('cart-subtotal')).toHaveText('€27.00');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('cart-badge-count')).toHaveText('2');
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('cart-badge-count')).toHaveText('2');
+    await page.getByRole('button', { name: /Open shopping bag/i }).click();
+    await expect(dialog).toContainText('Lorraine Mirabelle Plum');
+    await expect(dialog).toContainText('380g');
+    await expect(page.getByTestId('cart-subtotal')).toHaveText('€27.00');
+
+    // 4. Open in-drawer inquiry form, validate, copy summary, and submit
+    await dialog.getByRole('button', { name: /Inquire with Atelier/i }).click();
+    await expect(page.getByTestId('inquiry-summary-list')).toContainText(
+      'Lorraine Mirabelle Plum (380G) × 2'
+    );
+
+    await dialog.getByRole('button', { name: /Submit Inquiry/i }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Please enter your name');
+
+    await dialog.getByLabel(/Name/i).fill('Claire Moreau');
+    await dialog.getByLabel(/Email/i).fill('claire@atelier-test.fr');
+    await dialog.getByLabel(/Message/i).fill('Deliver Tuesday morning.');
+
+    await dialog.getByRole('button', { name: /Copy Order Summary/i }).click();
+    await expect(
+      dialog.getByRole('button', { name: /Copied Order Summary/i })
+    ).toBeVisible();
+
+    await dialog.getByRole('button', { name: /Submit Inquiry/i }).click();
+    await expect(page.getByTestId('inquiry-submitted-summary')).toContainText(
+      'Claire Moreau'
+    );
+    await expect(page.getByTestId('inquiry-submitted-summary')).toContainText(
+      'Subtotal: €27.00'
+    );
+    await expect(page.getByTestId('cart-badge-count')).toHaveText('0');
+  });
 });
