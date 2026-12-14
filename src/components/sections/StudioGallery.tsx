@@ -25,6 +25,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
     lastX: 0,
     lastTime: 0,
   });
+  const wakeSkew = useRef(() => {});
   const skewRef = useRef({ current: 0, target: 0 });
   const scrollVelocityRef = useRef({ lastLeft: 0, lastTime: 0 });
   const programmaticTargetRef = useRef<{ index: number; left: number } | null>(null);
@@ -104,11 +105,15 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
       if (skewTargetRef.current) {
         skewTargetRef.current.style.transform = `skewX(${s.current.toFixed(3)}deg)`;
       }
-      rafId = window.requestAnimationFrame(tick);
+      rafId = s.current || Math.abs(s.target) > .01 ? window.requestAnimationFrame(tick) : 0;
     };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    wakeSkew.current = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(tick);
+    };
+    return () => {
+      wakeSkew.current = () => {};
+      window.cancelAnimationFrame(rafId);
+    };
   }, [reducedMotion]);
 
   const goToPanel = (index: number) => {
@@ -144,6 +149,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
     if (!reducedMotion && Math.abs(dx) > 1) {
       const velocity = (dx / dt) * 1000;
       skewRef.current.target = computeVelocitySkew(velocity);
+      wakeSkew.current();
     }
 
     const target = programmaticTargetRef.current;
@@ -228,7 +234,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-5">
           <div>
             <p className="text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-              Atelier Notes · {sku.labelConfig.batchCode}
+              Studio Notes · {sku.labelConfig.batchCode}
             </p>
             <h2 className="mt-1 font-serif text-3xl text-ink sm:text-4xl">
               Provenance &amp; Craft

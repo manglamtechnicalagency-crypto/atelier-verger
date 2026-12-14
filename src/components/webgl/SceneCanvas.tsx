@@ -1,17 +1,14 @@
 'use client';
 
-import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import React, { Component, useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
-  Environment,
-  Lightformer,
   PerformanceMonitor,
   View,
 } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSceneBridge } from '@/lib/scene-bridge';
 import { disposeSharedAssets } from '@/lib/three-utils';
-import { createStudioBackdropMaterial } from '@/shaders/studioBackdrop';
 import { PolarCarouselScene } from './PolarCarouselScene';
 import { ProductDetailScene } from './ProductDetailScene';
 
@@ -42,6 +39,41 @@ class WebGLErrorBoundary extends Component<
   }
 }
 
+// Wake the renderer for input, DOM scroll (including scissored product
+// thumbnails) and scene changes. Keep damping alive only until it settles.
+function FrameScheduler() {
+  const invalidate = useThree(state => state.invalidate);
+  const remaining = useRef(1.25);
+  useEffect(() => {
+    const wake = () => {
+      remaining.current = useSceneBridge.getState().reducedMotion ? .1 : 1.25;
+      invalidate();
+    };
+    const onPointer = () => {
+      const state = useSceneBridge.getState();
+      if (!state.reducedMotion && !state.viewport.isTouch) wake();
+    };
+    const unsubscribe = useSceneBridge.subscribe(wake);
+    window.addEventListener('scroll', wake, { passive: true });
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('focusin', wake);
+    window.addEventListener('focusout', wake);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('scroll', wake);
+      window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('focusin', wake);
+      window.removeEventListener('focusout', wake);
+    };
+  }, [invalidate]);
+
+  useFrame((_, delta) => {
+    remaining.current -= Math.min(delta, .08);
+    if (remaining.current > 0) invalidate();
+  });
+  return null;
+}
+
 function RootRenderer() {
   useFrame(({ gl, scene, camera, size }) => {
     if (camera instanceof THREE.PerspectiveCamera) {
@@ -54,50 +86,17 @@ function RootRenderer() {
     gl.setViewport(0, 0, size.width, size.height);
     gl.setScissorTest(false);
     gl.render(scene, camera);
+    const bridge = useSceneBridge.getState();
+    if (!bridge.isCanvasReady && !bridge.webglFailed) bridge.setCanvasReady(true);
   }, 1);
 
   return null;
-}
-
-function StudioBackdropPlane() {
-  const initialBackdrop = useMemo(() => createStudioBackdropMaterial(0.55), []);
-  const backdropRef = useRef(initialBackdrop);
-  const meshRef = useRef<THREE.Mesh | null>(null);
-  const disposedRef = useRef(false);
-
-  useEffect(() => {
-    if (disposedRef.current) {
-      const fresh = createStudioBackdropMaterial(0.55);
-      backdropRef.current = fresh;
-      disposedRef.current = false;
-      if (meshRef.current) {
-        meshRef.current.material = fresh.material;
-      }
-    }
-    return () => {
-      disposedRef.current = true;
-      backdropRef.current.dispose();
-    };
-  }, []);
-
-  return (
-    <mesh
-      ref={meshRef}
-      position={[0, 0, -4.5]}
-      scale={[18, 12, 1]}
-      renderOrder={-10}
-    >
-      <planeGeometry args={[1, 1]} />
-      <primitive object={backdropRef.current.material} attach="material" />
-    </mesh>
-  );
 }
 
 export function SceneCanvas() {
   const isLowPower = useSceneBridge((s) => s.isLowPower);
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const [appRoot, setAppRoot] = useState<HTMLElement | null>(null);
-  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const contextCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -118,10 +117,10 @@ export function SceneCanvas() {
     <WebGLErrorBoundary>
       <div className={webglFailed ? 'hidden' : 'h-full w-full pointer-events-none'}>
         <Canvas
-          frameloop={webglFailed ? 'never' : 'always'}
+          frameloop={webglFailed ? 'never' : 'demand'}
           eventSource={appRoot}
           eventPrefix="client"
-          dpr={isLowPower ? [1, 1.25] : [1, 2]}
+          dpr={isLowPower ? 1 : [1, 1.75]}
           camera={{ fov: 38, near: 0.1, far: 50, position: [0, 0, 6.6] }}
           gl={{
             antialias: true,
@@ -130,10 +129,6 @@ export function SceneCanvas() {
           }}
           style={{ pointerEvents: 'none' }}
           onCreated={({ gl }) => {
-            gl.toneMapping = THREE.ACESFilmicToneMapping;
-            gl.toneMappingExposure = 1.05;
-            gl.transmissionResolutionScale = 0.5;
-
             const rawGl = gl.getContext();
             const debugInfo = rawGl.getExtension('WEBGL_debug_renderer_info');
             const rendererStr = String(
@@ -146,7 +141,6 @@ export function SceneCanvas() {
             }
 
             const domElement = gl.domElement;
-            canvasElRef.current = domElement;
 
             const handleContextLost = (event: Event) => {
               event.preventDefault();
@@ -179,7 +173,6 @@ export function SceneCanvas() {
               );
             };
 
-            useSceneBridge.getState().setCanvasReady(true);
           }}
         >
           <PerformanceMonitor
@@ -192,58 +185,7 @@ export function SceneCanvas() {
             ]}
           />
 
-          <ambientLight intensity={0.45} color="#FFFDF7" />
-          <directionalLight
-            position={[3.5, 5.5, 4.5]}
-            intensity={1.15}
-            color="#FFF9EE"
-          />
-          <directionalLight
-            position={[-4.0, 2.0, -3.0]}
-            intensity={0.45}
-            color="#EEF3FF"
-          />
-
-          <Environment resolution={256} frames={1}>
-            {/* Left vertical warm studio strip */}
-            <Lightformer
-              form="rect"
-              intensity={2.4}
-              color="#FFFDF7"
-              position={[-4.2, 0.5, 1.8]}
-              scale={[1.4, 6.5, 1]}
-              target={[0, 0, 0]}
-            />
-            {/* Right vertical cool daylight strip */}
-            <Lightformer
-              form="rect"
-              intensity={1.9}
-              color="#EEF3FF"
-              position={[4.2, 0.2, 1.6]}
-              scale={[1.4, 6.5, 1]}
-              target={[0, 0, 0]}
-            />
-            {/* Top overhead softbox */}
-            <Lightformer
-              form="rect"
-              intensity={2.1}
-              color="#FFFFFF"
-              position={[0, 4.8, 0.5]}
-              rotation={[Math.PI / 2, 0, 0]}
-              scale={[5.5, 3.2, 1]}
-            />
-            {/* Rear rim highlight strip */}
-            <Lightformer
-              form="rect"
-              intensity={1.7}
-              color="#F8F4EC"
-              position={[0, 1.4, -4.2]}
-              scale={[5.0, 2.5, 1]}
-              target={[0, 0, 0]}
-            />
-          </Environment>
-
-          <StudioBackdropPlane />
+          <FrameScheduler />
           <PolarCarouselScene />
           <ProductDetailScene />
           <RootRenderer />

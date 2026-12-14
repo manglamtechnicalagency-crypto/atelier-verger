@@ -61,9 +61,9 @@ export function Header() {
           isScrolled ? 'border-ink/12' : 'border-transparent'
         }`}
       >
-        <div className="mx-auto grid h-full max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6 md:px-10">
+        <div className="mx-auto grid h-full max-w-[1440px] grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6 md:px-10">
           {/* Left editorial micro-index */}
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-ink-muted">
+          <div className="hidden sm:flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-ink-muted">
             <span className="hidden sm:inline">N° 06</span>
             <span className="hidden md:inline text-ink/30">·</span>
             <span className="hidden md:inline">Nancy, Lorraine</span>
@@ -72,7 +72,7 @@ export function Header() {
           {/* Centered fine-line jar mark + ATELIER VERGER wordmark */}
           <Link
             href="/"
-            className="group inline-flex items-center gap-2.5 text-ink transition-opacity hover:opacity-75"
+            className="group inline-flex items-center gap-1.5 sm:gap-2.5 text-ink transition-opacity hover:opacity-75"
             aria-label="ATELIER VERGER Home"
           >
             <svg
@@ -116,7 +116,7 @@ export function Header() {
                 strokeWidth="0.8"
               />
             </svg>
-            <span className="font-serif text-base font-medium uppercase tracking-[0.16em] sm:text-lg">
+            <span className="font-serif text-[clamp(12px,4vw,16px)] font-medium uppercase tracking-[0.08em] sm:tracking-[0.16em] sm:text-lg">
               ATELIER VERGER
             </span>
           </Link>
@@ -129,7 +129,7 @@ export function Header() {
               onClick={() => setMenuOpen(true)}
               aria-expanded={menuOpen}
               aria-controls="atelier-menu-drawer"
-              className="rounded-full border border-ink/25 bg-cream px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream"
+              className="rounded-full border border-ink/25 bg-cream px-2 sm:px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors hover:border-ink hover:bg-ink hover:text-cream"
             >
               MENU
             </button>
@@ -140,7 +140,7 @@ export function Header() {
               aria-expanded={isBagOpen}
               aria-controls="atelier-bag-drawer"
               aria-label={`Open shopping bag, ${itemCount} items`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-cream transition-colors hover:border-terracotta hover:bg-terracotta"
+              className="inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-2 sm:px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-cream transition-colors hover:border-terracotta hover:bg-terracotta"
             >
               <span>BAG</span>
               <span
@@ -186,7 +186,7 @@ export function Header() {
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close menu"
-                  className="rounded-full border border-ink/25 px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-cream"
+                  className="rounded-full border border-ink/25 px-2 sm:px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-cream"
                 >
                   Close
                 </button>

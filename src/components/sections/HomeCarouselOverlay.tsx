@@ -7,6 +7,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { wheelDistance, wrapIndex } from '@/lib/carousel';
 import { useRouter } from 'next/navigation';
 import { ATELIER_CATALOG, getSkuById, getSkuBySlug } from '@/config/catalog';
 import { runSharedElementTransition } from '@/lib/lenis-gsap';
@@ -27,7 +28,7 @@ export function HomeCarouselOverlay() {
   const isCanvasReady = useSceneBridge((s) => s.isCanvasReady);
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const isTouch = useSceneBridge((s) => s.viewport.isTouch);
-  const show2dCenterJar = webglFailed || !isCanvasReady;
+  const reducedMotion = useSceneBridge((s) => s.reducedMotion);
 
   const isNavigatingRef = useRef(false);
   const wheelSvgRef = useRef<SVGSVGElement | null>(null);
@@ -40,7 +41,6 @@ export function HomeCarouselOverlay() {
     startY: 0,
     startProgress: 0,
     moved: false,
-    startedOnCenterJar: false,
   });
 
   const activeIndex = Math.max(
@@ -65,8 +65,8 @@ export function HomeCarouselOverlay() {
   );
 
   const selectIndex = useCallback((nextIndex: number) => {
-    const total = ATELIER_CATALOG.length;
-    const clamped = ((nextIndex % total) + total) % total;
+    if (useSceneBridge.getState().mode === 'transitioning') return;
+    const clamped = wrapIndex(nextIndex);
     const sku = ATELIER_CATALOG[clamped];
     const bridge = useSceneBridge.getState();
     bridge.setActiveSku(sku.id);
@@ -86,6 +86,7 @@ export function HomeCarouselOverlay() {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal=true]') || isNavigatingRef.current) return;
       if (event.key === 'ArrowRight') {
         event.preventDefault();
         selectIndex(activeIndex + 1);
@@ -104,9 +105,11 @@ export function HomeCarouselOverlay() {
   }, [activeIndex, navigateToSku, selectIndex]);
 
   useEffect(() => {
+    let turn = useSceneBridge.getState().carouselProgress;
     const applyWheelTransform = (progress: number) => {
       if (wheelSvgRef.current) {
-        wheelSvgRef.current.style.transform = `rotate(${-(progress * STEP_DEG)}deg)`;
+        turn += wheelDistance(progress - turn);
+        wheelSvgRef.current.style.transform = `rotate(${-(turn * STEP_DEG)}deg)`;
       }
     };
 
@@ -123,16 +126,11 @@ export function HomeCarouselOverlay() {
   const DRAG_STEP_PX = 95;
   const DRAG_THRESHOLD_PX = 24;
 
-  const handleDialPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (isTransitioning || event.button > 0) return;
-    const target = event.target as Element | null;
-    if (target?.closest('button')) return;
+  const handleDialPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (isTransitioning || !event.isPrimary || event.button > 0) return;
 
     const bridge = useSceneBridge.getState();
-    const startProgress = Math.max(
-      0,
-      Math.min(ATELIER_CATALOG.length - 1, bridge.carouselProgress)
-    );
+    const startProgress = bridge.carouselProgress;
 
     dialDragRef.current = {
       active: true,
@@ -141,8 +139,7 @@ export function HomeCarouselOverlay() {
       startY: event.clientY,
       startProgress,
       moved: false,
-      startedOnCenterJar: Boolean(target?.closest('[data-wheel-center-jar]')),
-    };
+      };
 
     setIsDraggingDial(true);
     setDialDragDeltaPx(0);
@@ -150,7 +147,7 @@ export function HomeCarouselOverlay() {
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const handleDialPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const handleDialPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dialDragRef.current;
     if (!drag.active || event.pointerId !== drag.pointerId) return;
 
@@ -163,12 +160,8 @@ export function HomeCarouselOverlay() {
     const clampedOffset = Math.max(-90, Math.min(90, dx));
     setDialDragDeltaPx(clampedOffset);
 
-    const maxIdx = ATELIER_CATALOG.length - 1;
-    const nextProgress = Math.max(
-      0,
-      Math.min(maxIdx, drag.startProgress - dx / DRAG_STEP_PX)
-    );
-    const nearestIdx = Math.max(0, Math.min(maxIdx, Math.round(nextProgress)));
+    const nextProgress = wrapIndex(drag.startProgress - dx / DRAG_STEP_PX);
+    const nearestIdx = wrapIndex(Math.round(nextProgress));
     const bridge = useSceneBridge.getState();
     bridge.setCarouselProgress(nextProgress);
     const sku = ATELIER_CATALOG[nearestIdx];
@@ -177,7 +170,7 @@ export function HomeCarouselOverlay() {
     }
   };
 
-  const handleDialPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const handleDialPointerUp = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dialDragRef.current;
     if (!drag.active || event.pointerId !== drag.pointerId) return;
 
@@ -192,115 +185,102 @@ export function HomeCarouselOverlay() {
     const bridge = useSceneBridge.getState();
     bridge.setCursorState('default');
 
-    if (!drag.moved) {
-      const snappedIdx = Math.max(
-        0,
-        Math.min(ATELIER_CATALOG.length - 1, Math.round(drag.startProgress))
-      );
-      selectIndex(snappedIdx);
-      if (webglFailed && drag.startedOnCenterJar) {
-        navigateToSku(activeSku.slug);
-      }
+    const startIdx = wrapIndex(Math.round(drag.startProgress));
+    if (!drag.moved || event.type === 'pointercancel') {
+      selectIndex(startIdx);
       return;
     }
 
     const dx = event.clientX - drag.startX;
-    const maxIdx = ATELIER_CATALOG.length - 1;
-    const startIdx = Math.max(0, Math.min(maxIdx, Math.round(drag.startProgress)));
-    let targetIdx = Math.max(
-      0,
-      Math.min(maxIdx, Math.round(bridge.carouselProgress))
-    );
-
+    let targetIdx = wrapIndex(Math.round(bridge.carouselProgress));
     if (Math.abs(dx) >= DRAG_THRESHOLD_PX && targetIdx === startIdx) {
-      targetIdx = Math.max(
-        0,
-        Math.min(maxIdx, startIdx + (dx < 0 ? 1 : -1))
-      );
+      targetIdx = startIdx + (dx < 0 ? 1 : -1);
     }
-
     selectIndex(targetIdx);
   };
 
   return (
     <section
       aria-label="Atelier Verger Seasonal Collection"
-      className="relative flex min-h-screen w-full flex-col justify-between overflow-x-clip select-none"
+      className="collection-stage relative flex min-h-[max(100dvh,580px)] w-full flex-col justify-between overflow-clip select-none touch-pan-y"
     >
+      <div
+        key={activeSku.id + '-light'}
+        className="studio-light"
+        style={{ backgroundImage: `radial-gradient(ellipse at 50% 58%, #fffcf5 5%, ${activeSku.surfaceTint} 70%, transparent 100%)` }}
+      />
       {/* Top-band compact editorial caption — stays cleanly above active jar lid */}
       <div className="relative z-20 mx-auto w-full max-w-[1440px] px-5 pt-16 sm:px-8 md:px-12 md:pt-[72px] pointer-events-none">
         <div
-          className={`mx-auto flex max-w-2xl flex-col items-center text-center transition-opacity duration-300 ${
+          className={`mx-auto flex max-w-5xl flex-col items-center text-center transition-opacity duration-300 ${
             isTransitioning ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] uppercase tracking-[0.2em] text-ink-muted sm:text-[11px]">
-            <span>{activeSku.category}</span>
-            <span aria-hidden="true" className="text-ink/30">
-              ·
-            </span>
-            <span>{activeSku.origin}</span>
-            <span aria-hidden="true" className="text-ink/30">
-              ·
-            </span>
-            <span className="font-medium text-ink tabular-nums">
-              {activeSku.formats[0].label} —{' '}
-              {formatEur(activeSku.formats[0].priceEur)}
-            </span>
+          <div aria-live="polite" aria-atomic="true" className="collection-caption">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9px] uppercase tracking-[0.13em] text-ink-muted sm:text-[11px] sm:tracking-[0.2em]">
+              <span>{activeSku.category}</span>
+              <span aria-hidden="true" className="text-ink/30">
+                ·
+              </span>
+              <span>{activeSku.origin}</span>
+              <span aria-hidden="true" className="hidden sm:inline text-ink/30">
+                ·
+              </span>
+              <span className="w-full sm:w-auto font-medium text-ink tabular-nums">
+                {activeSku.formats[0].label} —{' '}
+                {formatEur(activeSku.formats[0].priceEur)}
+              </span>
+            </div>
+
+            <h1 key={activeSku.id} className="mt-1.5 font-serif font-medium leading-[.99] tracking-[-0.035em] text-terracotta">
+              {activeSku.titleLines[0]} <em>{activeSku.titleLines[1]}</em>
+            </h1>
+
+            <p key={activeSku.id + '-subtitle'} className="mx-auto mt-1.5 max-w-lg text-xs leading-snug text-ink-muted sm:text-sm">
+              {activeSku.subtitle}
+            </p>
           </div>
-
-          <h1 className="mt-1.5 font-serif text-3xl font-normal leading-[0.98] tracking-[-0.02em] text-terracotta sm:text-4xl md:text-[2.75rem]">
-            {activeSku.name}
-          </h1>
-
-          <p className="mt-1 max-w-lg text-xs leading-snug text-ink-muted sm:text-sm">
-            {activeSku.subtitle}
-          </p>
-
           <div className="mt-3 pointer-events-auto">
             <button
               type="button"
               onClick={() => navigateToSku(activeSku.slug)}
-              className="rounded-full border border-ink bg-ink px-5 py-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-cream transition-colors hover:border-terracotta hover:bg-terracotta"
+              className="explore-jar inline-flex items-center gap-3 rounded-full border border-ink bg-ink px-5 py-2.5 text-[11px] font-medium uppercase tracking-[0.18em] text-cream transition-colors hover:border-terracotta hover:bg-terracotta"
             >
               Explore Jar
+              <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true" fill="none" stroke="currentColor"><path d="M0 6h15M10 1l5 5-5 5" /></svg>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 2D Fallback Carousel Strip — ONLY rendered when WebGL fails */}
-      {webglFailed && (
+      {(webglFailed || !isCanvasReady) && (
         <div
-          data-testid="webgl-fallback-carousel"
-          className="relative z-20 mx-auto my-auto flex w-full max-w-6xl items-end justify-start gap-3 overflow-x-auto px-4 py-2 snap-x snap-mandatory md:grid md:grid-cols-6 md:items-stretch md:gap-4 md:overflow-visible md:px-8 lg:gap-5 pointer-events-auto"
+          data-testid={webglFailed ? 'webgl-fallback-carousel' : 'initial-wheel-jar-poster'}
+          className="jar-posters pointer-events-none absolute inset-0 z-10"
         >
-          {ATELIER_CATALOG.map((sku, idx) => {
-            const isActive = sku.id === activeSku.id;
+          {[0, -1, 1].map(offset => {
+            const index = wrapIndex(activeIndex + offset);
+            const sku = ATELIER_CATALOG[index];
             return (
               <button
-                key={sku.id}
                 type="button"
-                onClick={() => {
-                  if (isActive) {
-                    navigateToSku(sku.slug);
-                  } else {
-                    selectIndex(idx);
-                  }
+                key={offset}
+                aria-label={offset ? `Show ${sku.name}` : `Explore ${sku.name}`}
+                data-testid={webglFailed && !offset ? 'wheel-center-jar' : undefined}
+                data-side={offset}
+                className="absolute pointer-events-auto"
+                style={{ translate: reducedMotion ? undefined : `${dialDragDeltaPx * .25}px 0` }}
+                onPointerDown={handleDialPointerDown}
+                onPointerMove={handleDialPointerMove}
+                onPointerUp={handleDialPointerUp}
+                onPointerCancel={handleDialPointerUp}
+                onClick={event => {
+                  if (event.detail && dialDragRef.current.moved) return;
+                  if (offset) selectIndex(index);
+                  else navigateToSku(sku.slug);
                 }}
-                className={`group flex w-32 shrink-0 snap-start flex-col items-center justify-between rounded-sm border p-3 transition-transform duration-200 md:w-full ${
-                  isActive
-                    ? 'scale-[1.03] border-ink bg-cream'
-                    : 'border-hairline bg-cream/70 opacity-80 hover:opacity-100'
-                }`}
               >
-                <JarIllustrationSvg
-                  sku={sku}
-                  className="h-32 w-24 sm:h-36 sm:w-28 md:h-36 md:w-24 lg:h-40 lg:w-28"
-                />
-                <span className="mt-2 font-serif text-sm leading-tight text-ink">
-                  {sku.titleLines[0]}
-                </span>
+                <JarIllustrationSvg sku={sku} className="h-full w-full" />
               </button>
             );
           })}
@@ -325,7 +305,7 @@ export function HomeCarouselOverlay() {
             onPointerUp={handleDialPointerUp}
             onPointerCancel={handleDialPointerUp}
             style={{ touchAction: 'pan-y' }}
-            className={`relative h-[215px] w-[520px] sm:h-[250px] sm:w-[640px] md:h-[275px] md:w-[760px] pointer-events-auto cursor-grab active:cursor-grabbing select-none transition-transform duration-200 ${
+            className={`relative h-[clamp(178px,29dvh,360px)] w-[520px] shrink-0 sm:w-[640px] md:w-[820px] pointer-events-auto cursor-grab active:cursor-grabbing select-none transition-transform duration-200 ${
               isDraggingDial ? 'scale-[1.015]' : 'scale-100'
             }`}
           >
@@ -333,8 +313,8 @@ export function HomeCarouselOverlay() {
             ref={wheelSvgRef}
             viewBox="0 0 600 600"
             aria-hidden="true"
-            className={`pointer-events-none h-[520px] w-[520px] sm:h-[640px] sm:w-[640px] md:h-[760px] md:w-[760px] will-change-transform ${
-              isDraggingDial ? '' : 'transition-transform duration-300 ease-out'
+            className={`pointer-events-none h-[520px] w-[520px] sm:h-[640px] sm:w-[640px] md:h-[820px] md:w-[820px] will-change-transform ${
+              isDraggingDial ? '' : 'transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)]'
             }`}
           >
             <circle cx="300" cy="300" r="292" fill="#2954B8" />
@@ -350,7 +330,7 @@ export function HomeCarouselOverlay() {
             <circle
               cx="300"
               cy="300"
-              r="210"
+              r="200"
               fill="none"
               stroke="#E5AB2E"
               strokeOpacity={isDraggingDial ? 0.72 : 0.3}
@@ -375,49 +355,8 @@ export function HomeCarouselOverlay() {
               );
             })}
 
-            {/* 6 SKU index markers around the disc */}
-            {ATELIER_CATALOG.map((sku, idx) => {
-              const deg = idx * (360 / ATELIER_CATALOG.length);
-              return (
-                <g key={sku.id} transform={`rotate(${deg} 300 300)`}>
-                  <circle cx="300" cy="54" r="3.5" fill="#E5AB2E" />
-                  <text
-                    x="300"
-                    y="72"
-                    textAnchor="middle"
-                    fill="#F3F0E9"
-                    fontSize="11"
-                    letterSpacing="2"
-                  >
-                    {`0${idx + 1}`}
-                  </text>
-                </g>
-              );
-            })}
           </svg>
 
-          {/* Center active jar SVG immediately on initial load & when WebGL is inactive */}
-          {show2dCenterJar && (
-            <div
-              data-wheel-center-jar
-              data-testid={
-                webglFailed ? 'wheel-center-jar' : 'initial-wheel-jar-poster'
-              }
-              style={{
-                transform: `translate3d(${(dialDragDeltaPx * 0.28).toFixed(1)}px, 0, 0) rotate(${(
-                  dialDragDeltaPx * 0.06
-                ).toFixed(2)}deg) scale(${isDraggingDial ? 1.05 : 1})`,
-              }}
-              className={`absolute inset-x-0 bottom-[62px] sm:bottom-[66px] md:bottom-[68px] flex justify-center pointer-events-auto motion-reduce:transition-none motion-reduce:transform-none ${
-                isDraggingDial ? '' : 'transition-transform duration-300 ease-out'
-              }`}
-            >
-              <JarIllustrationSvg
-                sku={activeSku}
-                className="h-20 w-[60px] sm:h-24 sm:w-[72px] md:h-28 md:w-[84px]"
-              />
-            </div>
-          )}
           </div>
         </div>
 
@@ -429,20 +368,20 @@ export function HomeCarouselOverlay() {
               : 'translate-y-0 opacity-100'
           }`}
         >
-          <div className="mx-auto flex max-w-[1440px] items-end justify-between px-4 pb-5 sm:px-8 sm:pb-6 md:px-12">
+          <div className="mx-auto flex max-w-[1440px] items-end justify-between px-2 pb-4 sm:px-8 sm:pb-6 md:px-12">
           <button
             type="button"
             onClick={() => selectIndex(activeIndex - 1)}
             aria-label="Previous preserve"
-            className="pointer-events-auto rounded-full border border-cream/35 bg-cobalt/90 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cream transition-colors hover:border-mustard hover:text-mustard"
+            className="pointer-events-auto wheel-arrow rounded-full border border-cream/35 bg-cobalt px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cream transition-colors hover:border-mustard hover:text-mustard"
           >
-            Prev
+            <span aria-hidden="true">← </span>Prev
           </button>
 
-          <div className="flex flex-col items-center gap-2 pb-0.5 text-center">
+          <div className="flex max-w-[46%] flex-col items-center text-center">
             <p
               data-testid="wheel-helper-copy"
-              className={`text-[10px] uppercase tracking-[0.18em] transition-colors ${
+              className={`text-[9px] sm:text-[10px] uppercase tracking-[0.12em] sm:tracking-[0.18em] transition-colors ${
                 isDraggingDial
                   ? 'text-mustard font-medium'
                   : 'text-cream/85'
@@ -458,7 +397,7 @@ export function HomeCarouselOverlay() {
                   ? 'Drag wheel or use arrows to explore'
                   : 'Drag jar 360° or swipe wheel'}
             </p>
-            <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="pointer-events-auto flex items-center">
               {ATELIER_CATALOG.map((sku, idx) => {
                 const isActive = idx === activeIndex;
                 return (
@@ -468,11 +407,7 @@ export function HomeCarouselOverlay() {
                     onClick={() => selectIndex(idx)}
                     aria-label={`Select ${sku.name}`}
                     aria-current={isActive ? 'true' : undefined}
-                    className={`h-2 rounded-full transition-all ${
-                      isActive
-                        ? 'w-6 bg-mustard'
-                        : 'w-2 bg-cream/45 hover:bg-cream/80'
-                    }`}
+                    className="wheel-dot"
                   />
                 );
               })}
@@ -483,9 +418,9 @@ export function HomeCarouselOverlay() {
             type="button"
             onClick={() => selectIndex(activeIndex + 1)}
             aria-label="Next preserve"
-            className="pointer-events-auto rounded-full border border-cream/35 bg-cobalt/90 px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cream transition-colors hover:border-mustard hover:text-mustard"
+            className="pointer-events-auto wheel-arrow rounded-full border border-cream/35 bg-cobalt px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.16em] text-cream transition-colors hover:border-mustard hover:text-mustard"
           >
-            Next
+            Next<span aria-hidden="true"> →</span>
           </button>
           </div>
         </div>

@@ -58,62 +58,47 @@ const SCRATCH_BOUNDS_RESULT: ProjectedJarBounds = {
   aboveFoldRatio: 1,
 };
 
-function createGlassGeometry(): THREE.LatheGeometry {
-  const points: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, -1.0),
-    new THREE.Vector2(0.46, -1.0),
-    new THREE.Vector2(0.53, -0.97),
-    new THREE.Vector2(0.555, -0.92),
-    new THREE.Vector2(0.56, -0.85),
-    new THREE.Vector2(0.56, 0.46),
-    new THREE.Vector2(0.55, 0.55),
-    new THREE.Vector2(0.515, 0.64),
-    new THREE.Vector2(0.47, 0.72),
-    new THREE.Vector2(0.45, 0.77),
-    new THREE.Vector2(0.45, 0.79),
-    new THREE.Vector2(0.475, 0.805),
-    new THREE.Vector2(0.475, 0.84),
-    new THREE.Vector2(0.43, 0.84),
-    new THREE.Vector2(0.0, 0.84),
-  ];
-  const geometry = new THREE.LatheGeometry(points, 48);
-  geometry.computeVertexNormals();
+// Lathe UVs normally follow point indices. Use physical height so that adding
+// bevels to the profile never stretches the pulp or the stamped cap flutes.
+function turn(profile: [number, number][]) {
+  const geometry = new THREE.LatheGeometry(
+    profile.map(([r, y]) => new THREE.Vector2(r, y)), 96
+  );
+  const { position, uv } = geometry.attributes;
+  const bottom = profile[0][1];
+  const height = profile[profile.length - 1][1] - bottom;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setY(i, (position.getY(i) - bottom) / height);
+  }
   return geometry;
 }
 
-function createLidGeometry(): THREE.LatheGeometry {
-  const points: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, 0.8),
-    new THREE.Vector2(0.45, 0.8),
-    new THREE.Vector2(0.482, 0.805),
-    new THREE.Vector2(0.485, 0.825),
-    new THREE.Vector2(0.476, 0.855),
-    new THREE.Vector2(0.476, 1.01),
-    new THREE.Vector2(0.462, 1.042),
-    new THREE.Vector2(0.425, 1.06),
-    new THREE.Vector2(0.0, 1.06),
-  ];
-  const geometry = new THREE.LatheGeometry(points, 48);
-  geometry.computeVertexNormals();
-  return geometry;
+function createGlassGeometry() {
+  return turn([
+    [0,-0.976], [.38,-0.976], [.452,-.999], [.487,-1], [.517,-.99],
+    [.54,-.973], [.554,-.95], [.56,-.917], [.56,-.89], [.557,-.88],
+    [.56,-.86], [.56,.47], [.558,.514], [.55,.558], [.535,.601],
+    [.51,.645], [.476,.69], [.464,.718], [.464,.73], [.476,.74],
+    [.48,.75], [.478,.768], [.46,.78], [.46,.84], [0,.84],
+  ]);
 }
 
-function createContentsGeometry(): THREE.LatheGeometry {
-  const points: THREE.Vector2[] = [
-    new THREE.Vector2(0.0, -0.92),
-    new THREE.Vector2(0.44, -0.92),
-    new THREE.Vector2(0.495, -0.88),
-    new THREE.Vector2(0.51, -0.82),
-    new THREE.Vector2(0.51, 0.45),
-    new THREE.Vector2(0.495, 0.515),
-    new THREE.Vector2(0.43, 0.545),
-    new THREE.Vector2(0.28, 0.558),
-    new THREE.Vector2(0.12, 0.56),
-    new THREE.Vector2(0.0, 0.558),
-  ];
-  const geometry = new THREE.LatheGeometry(points, 48);
-  geometry.computeVertexNormals();
-  return geometry;
+function createLidGeometry() {
+  return turn([
+    [0,.8], [.477,.8], [.49,.804], [.5,.815], [.5,.828],
+    [.494,.838], [.487,.842], [.487,.864], [.489,.872], [.489,1.005],
+    [.487,1.024], [.48,1.042], [.464,1.055], [.45,1.06], [.421,1.06],
+    [.41,1.055], [.399,1.043], [.387,1.039], [.358,1.039],
+    [.346,1.046], [.331,1.048], [0,1.048],
+  ]);
+}
+
+function createContentsGeometry() {
+  return turn([
+    [0,-.94], [.465,-.94], [.505,-.93], [.531,-.906], [.541,-.865],
+    [.541,.48], [.536,.527], [.52,.574], [.496,.619], [.47,.654],
+    [.46,.657], [.445,.647], [.42,.643], [0,.643],
+  ]);
 }
 
 function createLabelGeometry(): THREE.CylinderGeometry {
@@ -121,7 +106,7 @@ function createLabelGeometry(): THREE.CylinderGeometry {
     LABEL_RADIUS,
     LABEL_RADIUS,
     LABEL_HEIGHT,
-    48,
+    96,
     1,
     true,
     -Math.PI / 2,
@@ -174,57 +159,99 @@ function createRng(seedInput: string): () => number {
   };
 }
 
-export function createContentsBumpTexture(sku: ProductSKU): THREE.CanvasTexture {
-  const size = 256;
+export function createPreserveTexture(sku: ProductSKU) {
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  canvas.width = 768;
+  canvas.height = 352;
+  const ctx = canvas.getContext('2d')!;
+  const rand = createRng(sku.id);
+  ctx.fillStyle = sku.contentColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  if (ctx) {
-    const rand = createRng(sku.id);
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, size, size);
+  // Translucent pulp, fragments of skin, and pinpricks of light in the syrup.
+  for (let i = 0; i < 5200; i++) {
+    const x = rand() * canvas.width;
+    const y = rand() * canvas.height;
+    const pulp = i < 850;
+    const r = pulp ? 3 + rand() * 21 : .25 + rand() ** 4 * 2.5;
+    const shade = rand() < .54 ? '#260b06' : '#ffdc88';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rand() * Math.PI);
+    ctx.scale(1, .32 + rand() * .65);
+    ctx.globalAlpha = pulp ? .10 + rand() * .25 : .12 + rand() * .38;
+    if (pulp) {
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      grad.addColorStop(0, shade);
+      grad.addColorStop(.56, shade + '9a');
+      grad.addColorStop(1, shade + '00');
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = shade;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  return texture;
+}
 
-    // Organic pulp / preserve mottling wrapped seamlessly across X.
-    for (let i = 0; i < 240; i += 1) {
-      const x = rand() * size;
-      const y = rand() * size;
-      const radius = 3 + rand() * 14;
-      const tone = Math.round(92 + rand() * 90);
-      const alpha = 0.14 + rand() * 0.2;
-
-      for (let wrap = -1; wrap <= 1; wrap += 1) {
-        const wx = x + wrap * size;
-        const grad = ctx.createRadialGradient(wx, y, 0, wx, y, radius);
-        grad.addColorStop(0, `rgba(${tone},${tone},${tone},${alpha})`);
-        grad.addColorStop(1, `rgba(${tone},${tone},${tone},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(wx, y, radius, 0, Math.PI * 2);
-        ctx.fill();
+// Small two-colour botanical block prints, centred on the front panel.
+function drawProduce(ctx: CanvasRenderingContext2D, sku: ProductSKU) {
+  ctx.save();
+  ctx.translate(256, 92);
+  const ink = '#343423';
+  const green = '#526638';
+  const fruit = sku.contentColor;
+  function print(path: string, fill: string, stroke = ink) {
+    const shape = new Path2D(path);
+    ctx.fillStyle = fill;
+    ctx.fill(shape);
+    ctx.strokeStyle = stroke;
+    ctx.stroke(shape);
+  }
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.lineWidth = 1.6;
+  if (sku.id.startsWith('artichauts')) {
+    print('M-4 19 L-2 35 L6 35 L4 19 Z', green);
+    for (let row = 0; row < 3; row++) {
+      for (const i of [-1, 1, 0]) {
+        ctx.save();
+        ctx.translate(i * (16 - row * 2), -8 + row * 11);
+        ctx.rotate(i * .5);
+        print('M0 -22 Q-24 3 0 15 Q24 3 0 -22Z', row === 1 ? '#96a056' : green);
+        print('M0 -16 L-3 6 L1 -2Z', '#ccca76', 'transparent');
+        ctx.restore();
       }
     }
-
-    // Fine seed/skin stipple specks.
-    for (let i = 0; i < 900; i += 1) {
-      const x = rand() * size;
-      const y = rand() * size;
-      const r = 0.6 + rand() * 1.4;
-      const lum = rand() > 0.45 ? 215 : 52;
-      ctx.fillStyle = `rgba(${lum},${lum},${lum},0.28)`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
+  } else if (sku.id.startsWith('tomates')) {
+    print('M0 -16 C-40 -28 -39 29 0 30 C39 29 40 -28 0 -16Z', '#d64423');
+    print('M0 -15 Q-6 -30 -27 -29 Q-22 -12 0 -15 M0 -15 Q12 -39 30 -29 Q21 -11 0 -15Z', green);
+    print('M0 -24 L5 -16 L17 -13 L5 -11 L10 -4 L0 -10 L-13 -5 L-6 -13 L-17 -16 L-2 -16Z', green);
+    print('M-14 -8 Q-25 -4 -21 7 Q-20 -2 -14 -8', '#ffd189','transparent');
+  } else {
+    const paired = sku.id.startsWith('mirabelle') || sku.id.startsWith('cerises');
+    print('M-2 -23 Q-16 -42 -39 -30 Q-24 -13 -2 -23 M-2 -23 Q14 -40 33 -27 Q16 -10 -2 -23', green);
+    print('M-32 -29 L-2 -23 L28 -27', 'transparent', '#b6bc77');
+    print(paired ? 'M-17 5 Q-13 -13 0 -28 Q12 -17 16 5' : 'M0 -12 Q3 -20 -4 -31', 'transparent');
+    for (const offset of paired ? [-15, 15] : [0]) {
+      ctx.save();
+      ctx.translate(offset, offset < 0 ? -3 : 1);
+      ctx.rotate(offset ? -.22 : .1);
+      print(paired
+        ? 'M0 -5 C-22 -12 -24 27 -1 30 C18 30 22 -10 0 -5Z'
+        : 'M-5 -18 Q-9 -6 -18 3 C-39 38 37 43 19 4 Q7 -9 5 -18Z', fruit);
+      print(paired ? 'M-4 -2 Q-15 1 -12 13 Q-10 4 -4 -2' : 'M-4 -10 Q-21 8 -15 17 Q-14 8 -4 -10', '#ffda84','transparent');
+      ctx.globalAlpha = .5;
+      print('M13 6 Q13 23 1 26 Q16 26 13 6', ink, 'transparent');
+      ctx.restore();
     }
   }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 1.5);
-  texture.needsUpdate = true;
-  return texture;
+  ctx.restore();
 }
 
 function drawWrappedText(
@@ -265,126 +292,46 @@ export function createWrapLabelTexture(
   const width = 1024;
   const height = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = 2048;
+  canvas.height = 536;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
     const { labelConfig } = sku;
     const ink = labelConfig.inkColor || '#1C1B18';
     const band = labelConfig.bandColor || sku.contentColor;
-    const accent = labelConfig.accentColor || '#C64B32';
-
-    // Warm cream uncoated paper base.
-    ctx.fillStyle = '#F3F0E9';
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle paper fiber texture.
-    const rand = createRng(`${sku.id}:${formatLabel}`);
-    for (let i = 0; i < 1600; i += 1) {
-      const px = rand() * width;
-      const py = rand() * height;
-      const shade = rand() > 0.5 ? 'rgba(28, 27, 24, 0.025)' : 'rgba(255, 255, 255, 0.25)';
-      ctx.fillStyle = shade;
-      ctx.fillRect(px, py, 2, 1);
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#fff7df';
+    ctx.fillRect(0, 0, width, 268);
+    const rand = createRng(sku.id);
+    for (let i = 0; i < 8500; i++) {
+      ctx.fillStyle = 'rgba(78,46,12,0.065)';
+      ctx.fillRect(rand() * width, rand() * 268, rand() * 1.8, .65);
     }
-
-    // Subtle divider seam marks at x = 0 / 512 / 1024
-    ctx.strokeStyle = 'rgba(28, 27, 24, 0.12)';
+    ctx.fillStyle = band;
+    ctx.fillRect(0, 6, width, 4);
+    ctx.fillRect(0, 258, width, 4);
+    ctx.strokeStyle = band;
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(512, 26);
-    ctx.lineTo(512, height - 26);
-    ctx.stroke();
+    ctx.strokeRect(0, 14, width, 240);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    ctx.font = 'bold 18px Georgia, serif';
+    ctx.fillText('A T E L I E R   V E R G E R', 256, 43);
+    drawProduce(ctx, sku);
+    ctx.fillStyle = ink;
+    ctx.font = '34px Georgia, serif';
+    ctx.fillText(sku.titleLines[0], 256, 159, 262);
+    ctx.font = 'italic 39px Georgia, serif';
+    ctx.fillText(sku.titleLines[1], 256, 199, 276);
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(`N A N C Y    ·    ${formatLabel}    ·    ${labelConfig.harvestYear}`, 256, 236);
 
-    // --------------------------------------------------------
-    // FRONT EDITORIAL PANEL: x = 0..512 (centered at x = 256, u = 0.25 facing +Z)
-    // --------------------------------------------------------
-    const frontX = 256;
+    // Back panel
+    ctx.scale(1, 268 / height);
     const margin = 34;
     const panelW = 512 - margin * 2;
     const panelH = height - margin * 2;
-
-    // Outer thin ink hairline border
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(margin, margin, panelW, panelH);
-
-    // Inner accent hairline border
-    ctx.strokeStyle = 'rgba(28, 27, 24, 0.25)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(margin + 7, margin + 7, panelW - 14, panelH - 14);
-
-    // Micro house header
-    ctx.fillStyle = ink;
-    ctx.textAlign = 'center';
-    ctx.font = '600 14px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('A T E L I E R   V E R G E R', frontX, 74);
-
-    ctx.fillStyle = 'rgba(28, 27, 24, 0.65)';
-    ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('ARTISANAL PRESERVES · NANCY', frontX, 94);
-
-    // Band color rule
-    ctx.fillStyle = band;
-    ctx.fillRect(margin + 28, 110, panelW - 56, 6);
-
-    // Category pill text
-    ctx.fillStyle = accent;
-    ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(sku.category.toUpperCase(), frontX, 144);
-
-    // Editorial serif title lines
-    ctx.fillStyle = ink;
-    ctx.font = '500 48px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText(sku.titleLines[0], frontX, 206);
-    ctx.font = 'italic 500 44px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText(sku.titleLines[1], frontX, 256);
-
-    // Stamp & origin
-    ctx.strokeStyle = 'rgba(28, 27, 24, 0.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(margin + 64, 286);
-    ctx.lineTo(512 - margin - 64, 286);
-    ctx.stroke();
-
-    ctx.fillStyle = ink;
-    ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(labelConfig.subtitleStamp, frontX, 314);
-
-    ctx.fillStyle = 'rgba(28, 27, 24, 0.72)';
-    ctx.font = '500 13px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(sku.origin, frontX, 340);
-
-    // Accent dot ornament
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(frontX, 374, 4, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Bottom metadata strip
-    ctx.strokeStyle = 'rgba(28, 27, 24, 0.22)';
-    ctx.beginPath();
-    ctx.moveTo(margin + 28, 404);
-    ctx.lineTo(512 - margin - 28, 404);
-    ctx.stroke();
-
-    ctx.fillStyle = ink;
-    ctx.font = '600 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(labelConfig.batchCode, margin + 28, 434);
-
-    ctx.textAlign = 'center';
-    ctx.fillText(`HARVEST ${labelConfig.harvestYear}`, frontX, 434);
-
-    ctx.textAlign = 'right';
-    ctx.font = '700 13px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(`${formatLabel} e`, 512 - margin - 28, 434);
-
-    // --------------------------------------------------------
-    // BACK NUTRITION PANEL: x = 512..1024 (centered at x = 768, u = 0.75 facing -Z)
-    // --------------------------------------------------------
     const backLeft = 512 + margin;
     const backRight = 1024 - margin;
     const backInnerLeft = backLeft + 22;
@@ -463,7 +410,7 @@ export function createWrapLabelTexture(
     ctx.fillStyle = 'rgba(28, 27, 24, 0.7)';
     ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('14 Orchard Lane, 54000 Nancy — France', backInnerLeft, 434);
+    ctx.fillText(labelConfig.batchCode + '  ·  ' + labelConfig.subtitleStamp, backInnerLeft, 434);
 
     ctx.fillStyle = ink;
     ctx.font = '700 14px "Plus Jakarta Sans", system-ui, sans-serif';

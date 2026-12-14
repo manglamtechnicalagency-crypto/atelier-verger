@@ -37,7 +37,7 @@ export function FloatingCursor() {
   }, [isTouch]);
 
   useEffect(() => {
-    if (!finePointer || isTouch) return;
+    if (!finePointer || isTouch || cursorState === 'default') return;
 
     let rafId = 0;
     const onPointerMove = (event: PointerEvent) => {
@@ -50,8 +50,9 @@ export function FloatingCursor() {
     const tick = () => {
       const cur = currentRef.current;
       const tgt = targetRef.current;
-      cur.x += (tgt.x - cur.x) * 0.2;
-      cur.y += (tgt.y - cur.y) * 0.2;
+      const blend = useSceneBridge.getState().reducedMotion ? 1 : .24;
+      cur.x += (tgt.x - cur.x) * blend;
+      cur.y += (tgt.y - cur.y) * blend;
 
       if (cursorRef.current) {
         cursorRef.current.style.transform = `translate3d(${cur.x.toFixed(1)}px, ${cur.y.toFixed(1)}px, 0) translate(-50%, -135%)`;
@@ -66,7 +67,7 @@ export function FloatingCursor() {
       window.removeEventListener('pointermove', onPointerMove);
       window.cancelAnimationFrame(rafId);
     };
-  }, [finePointer, isTouch]);
+  }, [finePointer, isTouch, cursorState]);
 
   if (!finePointer || isTouch) {
     return null;

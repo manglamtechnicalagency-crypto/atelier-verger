@@ -249,8 +249,8 @@ export function CartDrawer() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-start gap-3.5">
                           <span
-                            className="mt-1 h-8 w-5 rounded-sm border border-ink/20 shrink-0"
-                            style={{ backgroundColor: item.contentColor }}
+                            className="h-16 w-10 shrink-0 bg-contain bg-center bg-no-repeat"
+                            style={{ backgroundImage: `url(/jars/${item.skuId}-${item.formatLabel}.webp)` }}
                             aria-hidden="true"
                           />
                           <div>
@@ -338,7 +338,7 @@ export function CartDrawer() {
               <p className="mt-3 border-t border-hairline pt-3 text-xs leading-relaxed text-ink-muted">
                 {items.length === 0
                   ? 'Select at least one preserve jar before preparing an inquiry.'
-                  : 'Atelier catalog preview — orders prepared by direct inquiry.'}
+                  : 'Catalog preview — orders prepared by direct inquiry.'}
               </p>
 
               {items.length === 0 ? (
@@ -355,7 +355,7 @@ export function CartDrawer() {
                   onClick={() => setView('inquiry')}
                   className="mt-3 block w-full rounded-full border border-ink bg-ink px-5 py-2.5 text-center text-[11px] font-medium uppercase tracking-[0.18em] text-cream transition-colors hover:border-terracotta hover:bg-terracotta"
                 >
-                  Inquire with Atelier
+                  Send an inquiry
                 </button>
               )}
             </div>

@@ -5,12 +5,8 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ATELIER_CATALOG } from '@/config/catalog';
 import { useSceneBridge } from '@/lib/scene-bridge';
+import { carouselCenter, carouselHeight, wheelDistance, wrapIndex } from '@/lib/carousel';
 import { JarMesh } from './JarMesh';
-
-const STEP_ANGLE = 0.42;
-const ARC_RADIUS = 6.5;
-const ARC_Y_OFFSET = 6.95;
-const MAX_INDEX = ATELIER_CATALOG.length - 1;
 
 export interface PolarCarouselSceneProps {
   onSelectSku?: (slug: string) => void;
@@ -76,7 +72,7 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
   useEffect(() => {
     const handlePointerDown = (e: PointerEvent) => {
       const bridge = useSceneBridge.getState();
-      if (bridge.mode !== 'carousel') return;
+      if (bridge.mode !== 'carousel' || e.button !== 0 || !e.isPrimary) return;
       if (isJarDraggingRef.current) return;
       if (isInteractiveDomTarget(e.target)) return;
 
@@ -89,6 +85,7 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
       const bridge = useSceneBridge.getState();
       if (bridge.mode !== 'carousel') return;
 
+      if (!e.isPrimary) return;
       if (isJarDraggingRef.current && jarDragStartRef.current) {
         const now = performance.now();
         const dx = e.clientX - jarDragStartRef.current.lastX;
@@ -110,21 +107,13 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
       if (isBgDraggingRef.current) {
         const dx = e.clientX - bgDragLastXRef.current;
         bgDragLastXRef.current = e.clientX;
-        const nextProgress = THREE.MathUtils.clamp(
-          rawProgressRef.current - dx * 0.0055,
-          0,
-          MAX_INDEX
-        );
+        const nextProgress = wrapIndex(rawProgressRef.current - dx * 0.0055);
         rawProgressRef.current = nextProgress;
         lastBridgeProgressRef.current = nextProgress;
         lastWheelTimeRef.current = performance.now();
         bridge.setCarouselProgress(nextProgress);
 
-        const nearestIdx = THREE.MathUtils.clamp(
-          Math.round(nextProgress),
-          0,
-          MAX_INDEX
-        );
+        const nearestIdx = wrapIndex(Math.round(nextProgress));
         const nearestSku = ATELIER_CATALOG[nearestIdx];
         if (nearestSku && bridge.activeSkuId !== nearestSku.id) {
           bridge.setActiveSku(nearestSku.id);
@@ -133,6 +122,7 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
     };
 
     const handlePointerUp = (e: PointerEvent) => {
+      if (!e.isPrimary) return;
       const bridge = useSceneBridge.getState();
 
       if (isJarDraggingRef.current && jarDragStartRef.current) {
@@ -142,7 +132,8 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
         jarDragStartRef.current = null;
         bridge.setCursorState('default');
 
-        if (travel < 6 && bridge.mode === 'carousel') {
+        if (e.type === 'pointercancel' || performance.now() - info.lastTime > 90) spinVelocityRef.current = 0;
+        if (e.type === 'pointerup' && travel < 6 && bridge.mode === 'carousel') {
           spinVelocityRef.current = 0;
           if (!info.isCenter) {
             rawProgressRef.current = info.skuIndex;
@@ -164,11 +155,7 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
       if (isBgDraggingRef.current) {
         isBgDraggingRef.current = false;
         bridge.setCursorState('default');
-        const snapped = THREE.MathUtils.clamp(
-          Math.round(rawProgressRef.current),
-          0,
-          MAX_INDEX
-        );
+        const snapped = wrapIndex(Math.round(rawProgressRef.current));
         rawProgressRef.current = snapped;
         lastBridgeProgressRef.current = snapped;
         bridge.setCarouselProgress(snapped);
@@ -184,25 +171,17 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
       if (bridge.mode !== 'carousel') return;
       if (isInteractiveDomTarget(e.target)) return;
 
-      const delta =
-        Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      const delta = e.deltaX;
       if (Math.abs(delta) < 0.5) return;
 
-      const nextProgress = THREE.MathUtils.clamp(
-        rawProgressRef.current + delta * 0.0022,
-        0,
-        MAX_INDEX
-      );
+      const nextProgress = wrapIndex(rawProgressRef.current + delta * 0.0022);
       rawProgressRef.current = nextProgress;
       lastBridgeProgressRef.current = nextProgress;
       lastWheelTimeRef.current = performance.now();
       bridge.setCarouselProgress(nextProgress);
 
-      const nearestIdx = THREE.MathUtils.clamp(
-        Math.round(nextProgress),
-        0,
-        MAX_INDEX
-      );
+      const nearestIdx = wrapIndex(Math.round(nextProgress));
       const nearestSku = ATELIER_CATALOG[nearestIdx];
       if (nearestSku && bridge.activeSkuId !== nearestSku.id) {
         bridge.setActiveSku(nearestSku.id);
@@ -224,147 +203,96 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
     };
   }, [onSelectSku]);
 
-  useFrame(({ camera, size }, delta) => {
+  const entry = useRef(0);
+  const tilt = useRef(new THREE.Vector2());
+  const lastSku = useRef('');
+  const hover = useRef(ATELIER_CATALOG.map(() => 0));
+
+  useFrame(({ camera, size, pointer }, delta) => {
     const bridge = useSceneBridge.getState();
-    if (bridge.mode === 'detail' || bridge.webglFailed) return;
-
-    const dt = Math.min(delta, 0.1);
-    const vw = bridge.viewport.width > 0 ? bridge.viewport.width : size.width;
-    const vh =
-      bridge.viewport.height > 0 ? bridge.viewport.height : size.height;
-
-    if (camera instanceof THREE.PerspectiveCamera) {
-      const aspect = vw / Math.max(1, vh);
-      if (Math.abs(camera.aspect - aspect) > 1e-4) {
-        camera.aspect = aspect;
-        camera.updateProjectionMatrix();
-      }
+    if (bridge.mode === 'detail' || bridge.webglFailed) {
+      entry.current = 0;
+      return;
     }
 
-    if (bridge.mode === 'carousel' && Math.abs(camera.position.z - 6.6) > 0.001) {
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, 6.6, 10, dt);
-    }
+    const dt = Math.min(delta, .08);
+    const still = bridge.reducedMotion;
+    const changing = bridge.mode === 'transitioning';
+    const transition = changing ? bridge.transitionProgress : 0;
+    const { width, height } = size;
+    const stage = Math.max(height, 580);
+    const unit = 2 * Math.tan(19 * Math.PI / 180) * 6.6 / height;
+    camera.position.z = 6.6;
 
-    // Detect external carouselProgress updates (e.g. Prev/Next buttons or pagination dots).
-    if (Math.abs(bridge.carouselProgress - lastBridgeProgressRef.current) > 0.0001) {
-      rawProgressRef.current = THREE.MathUtils.clamp(
-        bridge.carouselProgress,
-        0,
-        MAX_INDEX
-      );
+    if (lastSku.current !== bridge.activeSkuId) {
+      spinVelocityRef.current = 0;
+      spinAngleRef.current = 0;
+      bridge.setDragRotationY(0);
+      lastSku.current = bridge.activeSkuId;
+    }
+    if (bridge.carouselProgress !== lastBridgeProgressRef.current) {
+      rawProgressRef.current = bridge.carouselProgress;
       lastBridgeProgressRef.current = bridge.carouselProgress;
     }
-
-    // Damped spring snap to nearest integer SKU index after wheel / swipe settles.
-    if (
-      bridge.mode === 'carousel' &&
-      !isBgDraggingRef.current &&
-      !isJarDraggingRef.current &&
-      bridge.cursorState !== 'drag' &&
-      performance.now() - lastWheelTimeRef.current > 140
-    ) {
-      const snapIndex = THREE.MathUtils.clamp(
-        Math.round(rawProgressRef.current),
-        0,
-        MAX_INDEX
-      );
-      const diff = rawProgressRef.current - snapIndex;
-      if (Math.abs(diff) >= 0.0005) {
-        rawProgressRef.current = THREE.MathUtils.damp(
-          rawProgressRef.current,
-          snapIndex,
-          9,
-          dt
-        );
-        if (Math.abs(rawProgressRef.current - snapIndex) <= 0.0008) {
-          rawProgressRef.current = snapIndex;
-        }
-        lastBridgeProgressRef.current = rawProgressRef.current;
-        if (
-          Math.abs(rawProgressRef.current - bridge.carouselProgress) > 0.0005
-        ) {
-          bridge.setCarouselProgress(rawProgressRef.current);
-        }
-      } else if (rawProgressRef.current !== snapIndex) {
-        rawProgressRef.current = snapIndex;
-        if (lastBridgeProgressRef.current !== snapIndex) {
-          lastBridgeProgressRef.current = snapIndex;
-          if (Math.abs(snapIndex - bridge.carouselProgress) > 0.0005) {
-            bridge.setCarouselProgress(snapIndex);
-          }
-        }
-      }
-      const snapSku = ATELIER_CATALOG[snapIndex];
-      if (snapSku && bridge.activeSkuId !== snapSku.id) {
-        bridge.setActiveSku(snapSku.id);
+    if (!changing && bridge.cursorState !== 'drag' && !isBgDraggingRef.current &&
+        performance.now() - lastWheelTimeRef.current > 140) {
+      const snapped = wrapIndex(Math.round(rawProgressRef.current));
+      if (snapped !== rawProgressRef.current) {
+        rawProgressRef.current = lastBridgeProgressRef.current = snapped;
+        bridge.setCarouselProgress(snapped);
+        bridge.setActiveSku(ATELIER_CATALOG[snapped].id);
       }
     }
 
-    displayProgressRef.current = THREE.MathUtils.damp(
-      displayProgressRef.current,
-      rawProgressRef.current,
-      12,
-      dt
-    );
+    const travel = wheelDistance(rawProgressRef.current - displayProgressRef.current);
+    const speed = bridge.cursorState === 'drag' ? 24 : 9;
+    displayProgressRef.current += still || Math.abs(travel) < .0001
+      ? travel : travel * (1 - Math.exp(-speed * dt));
 
-    // Damped spin inertia on active jar.
-    if (!isJarDraggingRef.current && Math.abs(spinVelocityRef.current) > 0.0001) {
+    if (still || changing) spinVelocityRef.current = 0;
+    if (still) tilt.current.set(0, 0);
+    if (!isJarDraggingRef.current && Math.abs(spinVelocityRef.current) > .001) {
       spinAngleRef.current += spinVelocityRef.current * dt;
-      spinVelocityRef.current *= Math.exp(-5.5 * dt);
-      if (Math.abs(spinVelocityRef.current) < 0.001) {
-        spinVelocityRef.current = 0;
-      }
-      if (Math.abs(spinAngleRef.current - bridge.dragRotationY) > 0.0005) {
-        bridge.setDragRotationY(spinAngleRef.current);
-      }
-    } else if (!isJarDraggingRef.current) {
-      spinAngleRef.current = bridge.dragRotationY;
+      spinVelocityRef.current *= Math.exp(-6 * dt);
+      bridge.setDragRotationY(spinAngleRef.current);
     }
 
-    const displayProgress = displayProgressRef.current;
-    const isTransitioning = bridge.mode === 'transitioning';
-    const transitionT = THREE.MathUtils.clamp(bridge.transitionProgress, 0, 1);
+    entry.current = still ? 1 : Math.min(1, entry.current + dt / .8);
+    const intro = (1 - entry.current) ** 3;
+    const follow = !still && !bridge.viewport.isTouch && !isJarDraggingRef.current && !changing;
+    tilt.current.x = THREE.MathUtils.damp(tilt.current.x, follow ? pointer.x : 0, 5, dt);
+    tilt.current.y = THREE.MathUtils.damp(tilt.current.y, follow ? pointer.y : 0, 5, dt);
 
-    for (let i = 0; i < ATELIER_CATALOG.length; i += 1) {
+    const center = carouselCenter(width, stage) * stage;
+    const scale = carouselHeight(width, stage) * stage * unit / 2.16;
+    const spacing = width < 640 ? width * .55 : Math.min(width * .285, stage * .54);
+    for (let i = 0; i < ATELIER_CATALOG.length; i++) {
       const slot = slotRefs.current[i];
-      const spinGroup = spinRefs.current[i];
+      const spin = spinRefs.current[i];
+      if (!slot || !spin) continue;
       const sku = ATELIER_CATALOG[i];
-      if (!slot || !spinGroup) continue;
+      const offset = wheelDistance(i - displayProgressRef.current);
+      const distance = Math.abs(offset);
+      slot.visible = distance < 1.75 && !(changing && sku.id === bridge.activeSkuId);
+      if (!slot.visible) continue;
 
-      const isSelected = sku.id === bridge.activeSkuId;
-
-      if (isTransitioning && isSelected) {
-        // Handed off cleanly to ProductDetailScene during 'transitioning'.
-        slot.visible = false;
-        continue;
-      }
-
-      slot.visible = true;
-      const theta = (i - displayProgress) * STEP_ANGLE;
-      const dist = Math.abs(i - displayProgress);
-      const centerWeight = Math.min(1, dist);
-
-      const baseX = ARC_RADIUS * Math.sin(theta);
-      const baseY = ARC_RADIUS * Math.cos(theta) - ARC_Y_OFFSET;
-      const sinkY = isTransitioning ? -2.4 * transitionT : 0;
-
-      slot.position.set(baseX, baseY + sinkY, 0);
-      slot.rotation.set(0, 0, -theta);
-
-      scaleMultRefs.current[i].current = THREE.MathUtils.lerp(
-        1.08,
-        0.78,
-        centerWeight
+      const side = THREE.MathUtils.smoothstep(distance, 0, 1.15);
+      const lift = hover.current[i] = still ? 0 : THREE.MathUtils.damp(
+        hover.current[i], bridge.hoveredSkuId === sku.id && !changing ? 1 : 0, 10, dt
       );
-
-      opacityRefs.current[i].current = isTransitioning
-        ? Math.max(0, 1 - transitionT * 1.15)
-        : 1;
-
-      spinGroup.rotation.y =
-        dist < 0.45 ? spinAngleRef.current : 0;
+      const y = center + stage * (.082 * side + .026 * intro - .014 * lift)
+        + transition * stage * .34 - window.scrollY;
+      const z = -.85 * side;
+      const perspective = (6.6 - z) / 6.6;
+      slot.position.set(offset * spacing * unit * perspective, (height / 2 - y) * unit * perspective, z);
+      slot.rotation.set(.045 - tilt.current.y * .055, 0,
+        -.21 * offset + (still ? 0 : Math.max(-1, Math.min(1, travel)) * .085));
+      scaleMultRefs.current[i].current = scale * (1 - .31 * side + .025 * lift - .04 * intro);
+      opacityRefs.current[i].current = (1 - THREE.MathUtils.smoothstep(distance, 1.05, 1.75)) * (1 - transition);
+      spin.rotation.y = (1 - side) * (spinAngleRef.current + tilt.current.x * .13)
+        - offset * .23 - intro * .32;
     }
-  });
+  }, -1);
 
   if (mode === 'detail' || webglFailed) {
     return null;
@@ -373,11 +301,11 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
   const handleJarPointerDown =
     (index: number, slug: string) => (e: ThreeEvent<PointerEvent>) => {
       const bridge = useSceneBridge.getState();
-      if (bridge.mode !== 'carousel') return;
-      if (isInteractiveDomTarget(e.nativeEvent.target)) return;
+      if (bridge.mode !== 'carousel' || e.button !== 0) return;
+      if (isInteractiveDomTarget(e.nativeEvent.target) || !slotRefs.current[index]?.visible) return;
 
       e.stopPropagation();
-      const nearestIndex = Math.round(rawProgressRef.current);
+      const nearestIndex = wrapIndex(Math.round(rawProgressRef.current));
       const isCenter = index === nearestIndex;
 
       isJarDraggingRef.current = true;
@@ -398,11 +326,11 @@ export function PolarCarouselScene({ onSelectSku }: PolarCarouselSceneProps) {
     (index: number, skuId: string) => (e: ThreeEvent<PointerEvent>) => {
       const bridge = useSceneBridge.getState();
       if (bridge.mode !== 'carousel') return;
-      if (isInteractiveDomTarget(e.nativeEvent.target)) return;
+      if (isInteractiveDomTarget(e.nativeEvent.target) || !slotRefs.current[index]?.visible) return;
 
       e.stopPropagation();
       bridge.setHoveredSku(skuId);
-      const isCenter = index === Math.round(rawProgressRef.current);
+      const isCenter = index === wrapIndex(Math.round(rawProgressRef.current));
       if (!isJarDraggingRef.current && !isBgDraggingRef.current) {
         bridge.setCursorState(isCenter ? 'hover-jar' : 'pointer');
       }

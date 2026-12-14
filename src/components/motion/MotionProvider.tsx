@@ -21,6 +21,7 @@ export function MotionProvider({
 
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const syncPreference = () => {
+      useSceneBridge.setState({ reducedMotion: mediaQuery.matches });
       setIsReducedMotion(mediaQuery.matches);
     };
 
@@ -72,6 +73,7 @@ export function MotionProvider({
 
     if (pathname === '/') {
       bridge.setMode('carousel');
+      bridge.setDragRotationY(0);
       bridge.setDetailScrollProgress(0);
       bridge.setTransitionProgress(0);
     } else if (pathname.startsWith('/product/')) {

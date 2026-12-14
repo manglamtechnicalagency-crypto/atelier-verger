@@ -90,7 +90,7 @@ export function Footer() {
                 href="mailto:atelier@atelierverger.fr"
                 className="mt-2 inline-flex items-center gap-2 rounded-full border border-mustard/80 px-5 py-2 text-xs uppercase tracking-[0.16em] text-mustard transition-colors hover:bg-mustard hover:text-ink"
               >
-                Write the Atelier · atelier@atelierverger.fr
+                Write to us · atelier@atelierverger.fr
               </a>
             </div>
           </div>

@@ -29,13 +29,16 @@ function ThumbnailJar({
     const group = spinGroupRef.current;
     if (!group) return;
     const dt = Math.min(delta, 0.1);
-    const targetY = isHovered ? HOVER_ROTATION_RAD : 0;
+    const hover = isHovered && !useSceneBridge.getState().reducedMotion;
+    const targetY = hover ? HOVER_ROTATION_RAD : 0;
+    group.position.y = THREE.MathUtils.damp(group.position.y, hover ? .06 : -.05, 10, dt);
+    group.rotation.z = THREE.MathUtils.damp(group.rotation.z, hover ? -.06 : 0, 10, dt);
     group.rotation.y = THREE.MathUtils.damp(group.rotation.y, targetY, 8, dt);
   });
 
   return (
     <group ref={spinGroupRef} position={[0, -0.05, 0]}>
-      <JarMesh sku={sku} formatIndex={0} scaleMultiplier={1.0} disableTransmission />
+      <JarMesh sku={sku} formatIndex={0} scaleMultiplier={1.0} />
     </group>
   );
 }
@@ -59,10 +62,6 @@ export function JarThumbnailView({
   return (
     <View index={2} className={containerClass}>
       <PerspectiveCamera makeDefault fov={35} position={[0, 0, 5.2]} />
-      <ambientLight intensity={0.85} color="#FFFDF7" />
-      <hemisphereLight args={['#FFFDF7', '#D8D2C5', 0.7]} />
-      <directionalLight position={[2.5, 4, 3]} intensity={1.35} color="#FFF9EE" />
-      <directionalLight position={[-3, 1.5, -2]} intensity={0.65} color="#EEF3FF" />
       <ThumbnailJar sku={sku} isHovered={isHovered} />
     </View>
   );

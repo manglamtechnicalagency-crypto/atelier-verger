@@ -51,6 +51,7 @@ export interface SceneBridgeState {
   transitionProgress: number;
   isCanvasReady: boolean;
   webglFailed: boolean;
+  reducedMotion: boolean;
   isLowPower: boolean;
   setMode: (mode: SceneMode) => void;
   setActiveSku: (skuId: string) => void;
@@ -86,6 +87,7 @@ export const useSceneBridge = create<SceneBridgeState>((set, get) => ({
   transitionProgress: 0,
   isCanvasReady: false,
   webglFailed: false,
+  reducedMotion: false,
   isLowPower: false,
 
   setMode: (mode) => {

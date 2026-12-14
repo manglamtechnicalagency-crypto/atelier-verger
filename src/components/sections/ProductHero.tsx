@@ -51,7 +51,7 @@ export function ProductHero({ sku }: ProductHeroProps) {
   return (
     <section
       aria-label={`${sku.name} hero`}
-      className="relative flex min-h-[640px] sm:min-h-[680px] md:min-h-[min(86vh,760px)] flex-col justify-between px-5 sm:px-8 md:px-12"
+      className="relative flex min-h-[max(660px,96dvh)] md:min-h-[max(700px,94dvh)] flex-col justify-between px-5 sm:px-8 md:px-12"
     >
       {/* Top editorial headline zone — NO z-index on wrappers or <h1> so Line 1 z-[5] sits behind <SceneCanvas /> (z-10) and Line 2 z-20 sits in front */}
       <div className="mx-auto w-full max-w-[1440px] pt-16 md:pt-[72px]">
@@ -82,7 +82,7 @@ export function ProductHero({ sku }: ProductHeroProps) {
             </span>
             <span
               data-h1-line="2"
-              className="relative z-20 block pointer-events-none"
+              className="relative z-20 block italic pointer-events-none"
             >
               {sku.titleLines[1]}
             </span>
@@ -100,10 +100,11 @@ export function ProductHero({ sku }: ProductHeroProps) {
         </div>
       </div>
 
-      {/* Fixed-height center stage so swapping initial SVG poster -> WebGL 3D jar causes zero CLS */}
-      <div className="relative z-[15] flex flex-1 items-center justify-center py-2 sm:py-3">
+      {/* The camera and the loading poster share this space between the title and the controls. */}
+      <div data-jar-stage className="relative z-[15] flex flex-1 items-center justify-center touch-pan-y">
         {show2dHeroJar && (
           <div
+            className="absolute inset-0 flex items-center justify-center"
             data-testid={
               webglFailed ? 'webgl-fallback-hero-jar' : 'initial-hero-jar-poster'
             }
@@ -111,14 +112,14 @@ export function ProductHero({ sku }: ProductHeroProps) {
             <JarIllustrationSvg
               sku={sku}
               formatIndex={selectedFormatIndex}
-              className="h-60 w-44 sm:h-72 sm:w-56"
+              className={selectedFormatIndex ? "h-[98%] max-w-[62vw]" : "h-[79%] max-w-[62vw]"}
             />
           </div>
         )}
       </div>
 
       {/* Lower conversion bar */}
-      <div className="relative z-20 mx-auto w-full max-w-[1440px] pb-6 md:pb-8 pointer-events-none">
+      <div className="product-bar relative z-20 mx-auto w-full max-w-[1440px] pb-6 md:pb-8 pointer-events-none">
         <div className="flex flex-col items-center justify-between gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-end">
           {/* Subtitle & Touch Orbit Cue */}
           <div className="text-center sm:text-left">
@@ -142,7 +143,8 @@ export function ProductHero({ sku }: ProductHeroProps) {
             <div
               role="group"
               aria-label="Jar format weight"
-              className="inline-flex items-center rounded-full border border-ink/25 bg-cream p-0.5"
+              className="format-toggle relative isolate inline-grid grid-cols-2 items-center rounded-full border border-ink/25 bg-cream p-0.5"
+              data-format={selectedFormatIndex}
             >
               {sku.formats.map((fmt, idx) => {
                 const formatIdx = idx as 0 | 1;
@@ -155,7 +157,7 @@ export function ProductHero({ sku }: ProductHeroProps) {
                     onClick={() => handleSelectFormat(formatIdx)}
                     className={`rounded-full px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors ${
                       isSelected
-                        ? 'bg-ink text-cream'
+                        ? 'text-cream'
                         : 'text-ink hover:bg-ink/5'
                     }`}
                   >

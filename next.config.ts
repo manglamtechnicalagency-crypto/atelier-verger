@@ -5,6 +5,7 @@ const isStaticExport = process.env.CF_EXPORT === '1';
 const nextConfig: NextConfig = {
   transpilePackages: ['three'],
   reactStrictMode: true,
+  devIndicators: false,
   ...(isStaticExport
     ? {
         output: 'export' as const,
