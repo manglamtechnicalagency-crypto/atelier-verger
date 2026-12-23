@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:cf": "node -e \"process.env.CF_EXPORT='1'; require('child_process').execSync('npx next build', { stdio: 'inherit' })\"",
+    "generate:og": "node scripts/generate-og-image.cjs",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"

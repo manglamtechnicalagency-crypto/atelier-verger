@@ -24,9 +24,49 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'ATELIER VERGER — Artisanal Preserves',
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://atelier-verger.pages.dev',
+  ),
+  title: {
+    default: 'ATELIER VERGER — Artisanal Preserves',
+    template: '%s — ATELIER VERGER',
+  },
   description:
-    'Small-batch fruit preserves, slow-braised vegetables, and orchard condiments jarred in glass in Nancy, Lorraine.',
+    'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass in Lorraine.',
+  applicationName: 'ATELIER VERGER',
+  keywords: [
+    'artisanal preserves',
+    'fruit preserves',
+    'Lorraine',
+    'small-batch food',
+  ],
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: '/',
+    siteName: 'ATELIER VERGER',
+    title: 'ATELIER VERGER — Artisanal Preserves',
+    description:
+      'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass in Lorraine.',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'ATELIER VERGER artisanal preserves from Lorraine',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'ATELIER VERGER — Artisanal Preserves',
+    description:
+      'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass in Lorraine.',
+    images: ['/og-image.png'],
+  },
 };
 
 export default function RootLayout({
