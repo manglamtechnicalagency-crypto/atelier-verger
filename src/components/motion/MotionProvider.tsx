@@ -74,6 +74,8 @@ export function MotionProvider({
     if (pathname === '/') {
       bridge.setMode('carousel');
       bridge.setDragRotationY(0);
+      bridge.setDragRotationX(0);
+      bridge.setZoomLevel(1.0);
       bridge.setDetailScrollProgress(0);
       bridge.setTransitionProgress(0);
     } else if (pathname.startsWith('/product/')) {
@@ -87,6 +89,8 @@ export function MotionProvider({
         bridge.setDetailScrollProgress(0);
         bridge.setTransitionProgress(0);
         bridge.setDragRotationY(0);
+        bridge.setDragRotationX(0);
+        bridge.setZoomLevel(1.0);
         if (skuIndex >= 0) {
           bridge.setCarouselProgress(skuIndex);
         }

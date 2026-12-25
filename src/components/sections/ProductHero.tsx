@@ -19,10 +19,18 @@ export function ProductHero({ sku }: ProductHeroProps) {
   useScrollChoreography();
 
   const selectedFormatIndex = useSceneBridge((s) => s.selectedFormatIndex);
+  const dragRotationY = useSceneBridge((s) => s.dragRotationY);
+  const dragRotationX = useSceneBridge((s) => s.dragRotationX);
+  const zoomLevel = useSceneBridge((s) => s.zoomLevel);
   const isCanvasReady = useSceneBridge((s) => s.isCanvasReady);
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const isTouch = useSceneBridge((s) => s.viewport.isTouch);
   const show2dHeroJar = webglFailed || !isCanvasReady;
+
+  const isBackView = Math.cos(dragRotationY) < 0;
+  const isZoomed = zoomLevel > 1.08;
+  const isTransformed =
+    Math.abs(dragRotationY) > 0.08 || Math.abs(dragRotationX) > 0.04 || isZoomed;
 
   useEffect(() => {
     const bridge = useSceneBridge.getState();
@@ -40,6 +48,23 @@ export function ProductHero({ sku }: ProductHeroProps) {
   const handleSelectFormat = (idx: 0 | 1) => {
     const fmt = sku.formats[idx];
     useSceneBridge.getState().setFormatIndex(idx, fmt.scaleY);
+  };
+
+  const handleFlipLabel = () => {
+    const bridge = useSceneBridge.getState();
+    bridge.setDragRotationY(isBackView ? 0 : Math.PI);
+  };
+
+  const handleToggleZoom = () => {
+    const bridge = useSceneBridge.getState();
+    bridge.setZoomLevel(isZoomed ? 1.0 : 1.3);
+  };
+
+  const handleResetView = () => {
+    const bridge = useSceneBridge.getState();
+    bridge.setDragRotationY(0);
+    bridge.setDragRotationX(0);
+    bridge.setZoomLevel(1.0);
   };
 
   const handleAddToBag = () => {
@@ -121,20 +146,60 @@ export function ProductHero({ sku }: ProductHeroProps) {
       {/* Lower conversion bar */}
       <div className="product-bar relative z-20 mx-auto w-full max-w-[1440px] pb-6 md:pb-8 pointer-events-none">
         <div className="flex flex-col items-center justify-between gap-4 border-t border-hairline pt-4 sm:flex-row sm:items-end">
-          {/* Subtitle & Touch Orbit Cue */}
+          {/* Subtitle & Interactive 3D Inspect Controls */}
           <div className="text-center sm:text-left">
             <p className="max-w-sm text-xs leading-relaxed text-ink-muted sm:text-sm">
               {sku.subtitle}
             </p>
+            {!webglFailed && (
+              <div
+                aria-label="3D jar inspection controls"
+                className="pointer-events-auto mt-2.5 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start"
+              >
+                <button
+                  type="button"
+                  onClick={handleFlipLabel}
+                  aria-pressed={isBackView}
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] transition-colors ${
+                    isBackView
+                      ? 'border-ink bg-ink text-cream'
+                      : 'border-ink/20 bg-cream/90 text-ink hover:border-ink'
+                  }`}
+                >
+                  {isBackView ? 'Show Front' : 'Nutrition Back'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleZoom}
+                  aria-pressed={isZoomed}
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] transition-colors ${
+                    isZoomed
+                      ? 'border-cobalt bg-cobalt text-cream'
+                      : 'border-ink/20 bg-cream/90 text-ink hover:border-ink'
+                  }`}
+                >
+                  {isZoomed ? 'Zoom 1×' : 'Close-up'}
+                </button>
+                {isTransformed && (
+                  <button
+                    type="button"
+                    onClick={handleResetView}
+                    className="rounded-full border border-ink/20 bg-transparent px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted transition-colors hover:border-ink hover:text-ink"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
             <p
               data-testid="touch-orbit-cue"
-              className={`mt-1 text-[10px] uppercase tracking-[0.18em] text-cobalt ${
+              className={`mt-1.5 text-[10px] uppercase tracking-[0.18em] text-cobalt ${
                 isTouch
                   ? 'block'
                   : 'block [@media(hover:hover)_and_(pointer:fine)]:hidden'
               }`}
             >
-              360° Orbit — drag jar to inspect
+              360° Orbit — drag to spin &amp; tilt
             </p>
           </div>
 

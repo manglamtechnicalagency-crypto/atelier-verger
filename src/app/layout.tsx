@@ -85,9 +85,7 @@ export default function RootLayout({
             Skip to main content
           </a>
           <Header />
-          <div className="fixed inset-0 z-10 pointer-events-none" aria-hidden="true">
-            <SceneCanvasLoader />
-          </div>
+          <SceneCanvasLoader />
           <main id="main-content" tabIndex={-1} className="relative focus:outline-none">
             {children}
           </main>

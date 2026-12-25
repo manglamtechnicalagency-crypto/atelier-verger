@@ -46,6 +46,9 @@ const DEBUG_SNAPSHOT: SceneDebugSnapshot = {
 };
 
 function isInteractiveDomTarget(target: EventTarget | null): boolean {
+  if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) {
+    return true;
+  }
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
@@ -88,8 +91,11 @@ export function ProductDetailScene() {
 
   const spinAngleRef = useRef<number>(0);
   const spinVelocityRef = useRef<number>(0);
+  const pitchAngleRef = useRef<number>(0);
+  const smoothPitchRef = useRef<number>(0);
+  const smoothZoomRef = useRef<number>(1.0);
   const isDraggingRef = useRef<boolean>(false);
-  const dragLastRef = useRef<{ x: number; time: number }>({ x: 0, time: 0 });
+  const dragLastRef = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
   const fpsEmaRef = useRef<number>(60);
 
   const activeSku = useMemo(
@@ -100,7 +106,9 @@ export function ProductDetailScene() {
   // Reset angular velocity cleanly when switching SKUs.
   useEffect(() => {
     spinVelocityRef.current = 0;
-    spinAngleRef.current = useSceneBridge.getState().dragRotationY;
+    const bridge = useSceneBridge.getState();
+    spinAngleRef.current = bridge.dragRotationY;
+    pitchAngleRef.current = bridge.dragRotationX;
   }, [activeSkuId, mode]);
 
   useEffect(() => {
@@ -111,14 +119,24 @@ export function ProductDetailScene() {
 
       const now = performance.now();
       const dx = e.clientX - dragLastRef.current.x;
+      const dy = e.clientY - dragLastRef.current.y;
       const dt = Math.max(0.004, (now - dragLastRef.current.time) / 1000);
       dragLastRef.current.x = e.clientX;
+      dragLastRef.current.y = e.clientY;
       dragLastRef.current.time = now;
 
       const deltaAngle = dx * 0.011;
       spinAngleRef.current += deltaAngle;
       spinVelocityRef.current = THREE.MathUtils.clamp(deltaAngle / dt, -14, 14);
       bridge.setDragRotationY(spinAngleRef.current);
+
+      // Smooth damped vertical pitch tilt so shoppers can inspect lid, shoulder, and glass foot
+      pitchAngleRef.current = THREE.MathUtils.clamp(
+        pitchAngleRef.current + dy * 0.005,
+        -0.36,
+        0.46
+      );
+      bridge.setDragRotationX(pitchAngleRef.current);
     };
 
     const handlePointerUp = (event: PointerEvent) => {
@@ -130,14 +148,24 @@ export function ProductDetailScene() {
       useSceneBridge.getState().setCursorState('default');
     };
 
+    const handleWheelZoom = (e: WheelEvent) => {
+      const bridge = useSceneBridge.getState();
+      if (bridge.mode !== 'detail' || !e.ctrlKey) return;
+      if (isInteractiveDomTarget(e.target)) return;
+      e.preventDefault();
+      bridge.setZoomLevel(bridge.zoomLevel - e.deltaY * 0.002);
+    };
+
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('wheel', handleWheelZoom, { passive: false });
 
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('wheel', handleWheelZoom);
     };
   }, []);
 
@@ -189,7 +217,11 @@ export function ProductDetailScene() {
     // changes local to the jar so that the camera never resizes with the lid.
     const blend = still || transitioning || !hasFrame.current ? 1 : 1 - Math.exp(-13 * dt);
     hasFrame.current = true;
-    const destination = THREE.MathUtils.lerp(homeScale, targetScale, progress);
+    const zoomTarget = transitioning ? 1.0 : bridge.zoomLevel;
+    smoothZoomRef.current = still
+      ? zoomTarget
+      : THREE.MathUtils.damp(smoothZoomRef.current, zoomTarget, 10, dt);
+    const destination = THREE.MathUtils.lerp(homeScale, targetScale * smoothZoomRef.current, progress);
     outerGroup.scale.setScalar(THREE.MathUtils.lerp(outerGroup.scale.x, destination, blend));
     rest.current = THREE.MathUtils.lerp(rest.current, THREE.MathUtils.lerp(homeY, targetY, progress), blend);
 
@@ -202,16 +234,28 @@ export function ProductDetailScene() {
     const turn = still ? 0 : Math.sin(Math.PI * progress);
     const lift = !still && bridge.cursorState === 'hover-jar' ? .045 : 0;
     hover.current = still ? 0 : THREE.MathUtils.damp(hover.current, lift, 9, dt);
+
+    if (!isDraggingRef.current) {
+      pitchAngleRef.current = bridge.dragRotationX;
+    }
+    const pointerPitch = !still && !bridge.viewport.isTouch && !isDraggingRef.current && !transitioning
+      ? -bridge.pointerNorm.y * 0.045
+      : 0;
+    const targetPitch = transitioning ? 0 : pitchAngleRef.current + pointerPitch;
+    smoothPitchRef.current = still
+      ? targetPitch
+      : THREE.MathUtils.damp(smoothPitchRef.current, targetPitch, 9, dt);
+
     outerGroup.position.set(
       unit * Math.min(vw * .277, 398) * glide,
       rest.current + hover.current - (anchored ? window.scrollY * unit : .14 * arc + exit * 3.8),
-      .24 * arc + .36 * turn
+      .24 * arc + .36 * turn + (smoothZoomRef.current - 1.0) * 0.65
     );
-    outerGroup.rotation.set(.045 + .18 * glide + .06 * turn, 0, -.09 * arc);
+    outerGroup.rotation.set(.045 + .18 * glide + .06 * turn + smoothPitchRef.current, 0, -.09 * arc);
     outerGroup.visible = exit < 1 && (!anchored || window.scrollY < center + available);
     opacityRef.current = 1 - exit;
     if (still || transitioning) spinVelocityRef.current = 0;
-    // Damped 360° Y-axis inspection spin
+    // Damped 360° Y-axis inspection spin (supports smooth button flips too!)
     if (!isDraggingRef.current && Math.abs(spinVelocityRef.current) > 0.0001) {
       spinAngleRef.current += spinVelocityRef.current * dt;
       spinVelocityRef.current *= Math.exp(-5.5 * dt);
@@ -222,7 +266,9 @@ export function ProductDetailScene() {
         bridge.setDragRotationY(spinAngleRef.current);
       }
     } else if (!isDraggingRef.current) {
-      spinAngleRef.current = bridge.dragRotationY;
+      spinAngleRef.current = still
+        ? bridge.dragRotationY
+        : THREE.MathUtils.damp(spinAngleRef.current, bridge.dragRotationY, 10, dt);
     }
     const angle = bridge.dragRotationY;
     const shortest = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -273,8 +319,17 @@ export function ProductDetailScene() {
     isDraggingRef.current = true;
     spinVelocityRef.current = 0;
     dragLastRef.current.x = e.clientX;
+    dragLastRef.current.y = e.clientY;
     dragLastRef.current.time = performance.now();
     bridge.setCursorState('drag');
+  };
+
+  const handleDoubleClick = (e: ThreeEvent<MouseEvent>) => {
+    const bridge = useSceneBridge.getState();
+    if (bridge.mode !== 'detail' || !outerGroupRef.current?.visible) return;
+    if (isInteractiveDomTarget(e.nativeEvent.target)) return;
+    e.stopPropagation();
+    bridge.setZoomLevel(bridge.zoomLevel > 1.1 ? 1.0 : 1.3);
   };
 
   const handlePointerOver = (e: ThreeEvent<PointerEvent>) => {
@@ -302,11 +357,13 @@ export function ProductDetailScene() {
           formatIndex={selectedFormatIndex}
           opacityRef={opacityRef}
           useBridgeScaleY
+          highRes
           interactive
           groupRef={jarGroupRef}
           onPointerDown={handlePointerDown}
           onPointerOver={handlePointerOver}
           onPointerOut={handlePointerOut}
+          onDoubleClick={handleDoubleClick}
         />
       </group>
     </group>

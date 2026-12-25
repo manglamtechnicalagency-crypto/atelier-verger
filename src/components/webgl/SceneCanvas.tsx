@@ -43,25 +43,32 @@ class WebGLErrorBoundary extends Component<
 // thumbnails) and scene changes. Keep damping alive only until it settles.
 function FrameScheduler() {
   const invalidate = useThree(state => state.invalidate);
-  const remaining = useRef(1.25);
+  const remaining = useRef(1.5);
   useEffect(() => {
     const wake = () => {
-      remaining.current = useSceneBridge.getState().reducedMotion ? .1 : 1.25;
+      remaining.current = useSceneBridge.getState().reducedMotion ? .12 : 1.5;
       invalidate();
     };
-    const onPointer = () => {
+    const onPointer = (e: PointerEvent) => {
       const state = useSceneBridge.getState();
-      if (!state.reducedMotion && !state.viewport.isTouch) wake();
+      if (!state.reducedMotion && !state.viewport.isTouch) {
+        const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+        const ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+        state.setPointerNorm(nx, ny);
+        wake();
+      }
     };
     const unsubscribe = useSceneBridge.subscribe(wake);
     window.addEventListener('scroll', wake, { passive: true });
     window.addEventListener('pointermove', onPointer, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
     window.addEventListener('focusin', wake);
     window.addEventListener('focusout', wake);
     return () => {
       unsubscribe();
       window.removeEventListener('scroll', wake);
       window.removeEventListener('pointermove', onPointer);
+      window.removeEventListener('pointerdown', wake);
       window.removeEventListener('focusin', wake);
       window.removeEventListener('focusout', wake);
     };
@@ -98,6 +105,7 @@ export function SceneCanvas() {
   const webglFailed = useSceneBridge((s) => s.webglFailed);
   const [appRoot, setAppRoot] = useState<HTMLElement | null>(null);
   const contextCleanupRef = useRef<(() => void) | null>(null);
+  const isSoftwareGpuRef = useRef(false);
 
   useEffect(() => {
     setAppRoot(document.getElementById('app-root') ?? document.body);
@@ -120,12 +128,13 @@ export function SceneCanvas() {
           frameloop={webglFailed ? 'never' : 'demand'}
           eventSource={appRoot}
           eventPrefix="client"
-          dpr={isLowPower ? 1 : [1, 1.75]}
+          dpr={isLowPower ? 1 : [1, 2]}
           camera={{ fov: 38, near: 0.1, far: 50, position: [0, 0, 6.6] }}
           gl={{
             antialias: true,
             powerPreference: 'high-performance',
             alpha: true,
+            stencil: false,
           }}
           style={{ pointerEvents: 'none' }}
           onCreated={({ gl }) => {
@@ -137,6 +146,7 @@ export function SceneCanvas() {
                 : rawGl.getParameter(rawGl.RENDERER)) ?? ''
             );
             if (/swiftshader|llvmpipe|software|mesa offscreen/i.test(rendererStr)) {
+              isSoftwareGpuRef.current = true;
               useSceneBridge.getState().setLowPower(true);
             }
 
@@ -176,11 +186,16 @@ export function SceneCanvas() {
           }}
         >
           <PerformanceMonitor
-            ms={100}
-            iterations={2}
+            ms={300}
+            iterations={6}
             onDecline={() => useSceneBridge.getState().setLowPower(true)}
+            onIncline={() => {
+              if (!isSoftwareGpuRef.current) {
+                useSceneBridge.getState().setLowPower(false);
+              }
+            }}
             bounds={(refreshrate) => [
-              Math.min(40, refreshrate * 0.65),
+              Math.min(28, refreshrate * 0.5),
               refreshrate,
             ]}
           />

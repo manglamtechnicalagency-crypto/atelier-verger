@@ -205,6 +205,7 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
     if (!reducedMotion) {
       const velocity = -(stepX / dt) * 1000;
       skewRef.current.target = computeVelocitySkew(velocity);
+      wakeSkew.current();
     }
   };
 
@@ -287,13 +288,23 @@ export function StudioGallery({ sku }: StudioGalleryProps) {
         {/* Scrollable & pointer-draggable 3-panel track */}
         <div
           ref={trackRef}
+          tabIndex={0}
           onScroll={handleScroll}
           onWheel={clearProgrammaticTarget}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              goToPanel(activeIndex + 1);
+            } else if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              goToPanel(activeIndex - 1);
+            }
+          }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className={`mt-8 flex overflow-x-auto cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          className={`mt-8 flex overflow-x-auto cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-1 focus-visible:ring-ink/40 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
             isDragging
               ? 'snap-none'
               : 'snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto'

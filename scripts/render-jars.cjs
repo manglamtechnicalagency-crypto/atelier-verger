@@ -31,29 +31,37 @@ async function render() {
       const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
       const results = {};
       for (const sku of ATELIER_CATALOG) {
+        const contentColor = new T.Color(sku.contentColor);
+        const pointer = new T.Vector2(0, 0);
         for (const format of sku.formats) {
-          const h = Math.round(850 * format.scaleY);
-          renderer.setSize(500, h);
-          const camera = new T.PerspectiveCamera(19.2, 500 / h, .1, 20);
+          const w = 700;
+          const h = Math.round(1190 * format.scaleY);
+          renderer.setSize(w, h);
+          const camera = new T.PerspectiveCamera(19.2, w / h, .1, 20);
           camera.position.z = 6.6 * format.scaleY;
           const scene = new T.Scene();
           scene.rotation.x = .045;
           scene.scale.y = format.scaleY;
-          const pulp = utils.createPreserveTexture(sku);
-          const label = utils.createWrapLabelTexture(sku, format.label);
+          const pulp = utils.createPreserveTexture(sku, true);
+          const label = utils.createWrapLabelTexture(sku, format.label, true);
           const layers = { PRESERVE: geo.contentsGeometry, GLASS: geo.glassGeometry,
             PAPER: geo.labelGeometry, LID: geo.lidGeometry };
           for (const [i, [part, geometry]] of Object.entries(layers).entries()) {
             const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
               defines: { [part]: 1 }, vertexShader: jarVertex, fragmentShader: jarFragment,
               transparent: true, depthWrite: part !== 'GLASS',
-              uniforms: { surface: { value: part === 'PAPER' ? label : pulp }, opacity: { value: 1 } }
+              uniforms: {
+                surface: { value: part === 'PAPER' ? label : pulp },
+                opacity: { value: 1 },
+                uPointer: { value: pointer },
+                uContentColor: { value: contentColor },
+              }
             }));
             mesh.renderOrder = i + 1;
             scene.add(mesh);
           }
           renderer.render(scene, camera);
-          results[sku.id + '-' + format.label] = renderer.domElement.toDataURL('image/webp', .91).split(',')[1];
+          results[sku.id + '-' + format.label] = renderer.domElement.toDataURL('image/webp', .93).split(',')[1];
           scene.children.forEach(m => m.material.dispose());
           pulp.dispose();
           label.dispose();

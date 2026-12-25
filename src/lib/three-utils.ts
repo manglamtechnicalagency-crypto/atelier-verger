@@ -62,7 +62,7 @@ const SCRATCH_BOUNDS_RESULT: ProjectedJarBounds = {
 // bevels to the profile never stretches the pulp or the stamped cap flutes.
 function turn(profile: [number, number][]) {
   const geometry = new THREE.LatheGeometry(
-    profile.map(([r, y]) => new THREE.Vector2(r, y)), 96
+    profile.map(([r, y]) => new THREE.Vector2(r, y)), 128
   );
   const { position, uv } = geometry.attributes;
   const bottom = profile[0][1];
@@ -106,7 +106,7 @@ function createLabelGeometry(): THREE.CylinderGeometry {
     LABEL_RADIUS,
     LABEL_RADIUS,
     LABEL_HEIGHT,
-    96,
+    128,
     1,
     true,
     -Math.PI / 2,
@@ -159,44 +159,87 @@ function createRng(seedInput: string): () => number {
   };
 }
 
-export function createPreserveTexture(sku: ProductSKU) {
+export function createPreserveTexture(sku: ProductSKU, highRes = false) {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = 352;
+  canvas.width = highRes ? 1536 : 1024;
+  canvas.height = highRes ? 704 : 468;
   const ctx = canvas.getContext('2d')!;
   const rand = createRng(sku.id);
-  ctx.fillStyle = sku.contentColor;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const w = canvas.width;
+  const h = canvas.height;
+  const scale = w / 768;
 
-  // Translucent pulp, fragments of skin, and pinpricks of light in the syrup.
-  for (let i = 0; i < 5200; i++) {
-    const x = rand() * canvas.width;
-    const y = rand() * canvas.height;
-    const pulp = i < 850;
-    const r = pulp ? 3 + rand() * 21 : .25 + rand() ** 4 * 2.5;
-    const shade = rand() < .54 ? '#260b06' : '#ffdc88';
+  ctx.fillStyle = sku.contentColor;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle vertical depth gradient simulating warm copper-basin preserve light falloff
+  const depthGrad = ctx.createLinearGradient(0, 0, 0, h);
+  depthGrad.addColorStop(0, 'rgba(30, 10, 4, 0.24)');
+  depthGrad.addColorStop(0.28, 'rgba(255, 224, 150, 0.08)');
+  depthGrad.addColorStop(0.72, 'rgba(255, 210, 120, 0.05)');
+  depthGrad.addColorStop(1, 'rgba(20, 6, 2, 0.30)');
+  ctx.fillStyle = depthGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  const isSavoryOil = sku.id.startsWith('tomates') || sku.id.startsWith('artichauts');
+  const isPear = sku.id.startsWith('poires');
+  const count = highRes ? 7200 : 4800;
+
+  // Translucent pulp, whole fruit chunks, fine herbs/seeds, and subtle syrup shimmer
+  for (let i = 0; i < count; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const isChunk = i < (highRes ? 1200 : 850);
+    const isHerbOrBubble = !isChunk && i < (highRes ? 1900 : 1350);
+    const r = (isChunk
+      ? 4.0 + rand() * 22
+      : isHerbOrBubble
+        ? 0.7 + rand() * 2.1
+        : 0.25 + rand() ** 4 * 1.9) * scale;
+
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rand() * Math.PI);
-    ctx.scale(1, .32 + rand() * .65);
-    ctx.globalAlpha = pulp ? .10 + rand() * .25 : .12 + rand() * .38;
-    if (pulp) {
+    ctx.scale(1, isChunk ? 0.32 + rand() * 0.62 : isHerbOrBubble ? 0.36 + rand() * 0.44 : 0.6 + rand() * 0.4);
+
+    if (isChunk) {
+      const shade = rand() < 0.54 ? '#260b06' : isPear ? '#fff0ba' : '#ffdc88';
+      ctx.globalAlpha = 0.11 + rand() * 0.25;
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
       grad.addColorStop(0, shade);
-      grad.addColorStop(.56, shade + '9a');
+      grad.addColorStop(0.54, shade + '9a');
       grad.addColorStop(1, shade + '00');
       ctx.fillStyle = grad;
+    } else if (isHerbOrBubble) {
+      const col = isSavoryOil && rand() < 0.55
+        ? (sku.id.startsWith('tomates') ? '#3f5a29' : '#4a5a2c')
+        : (rand() < 0.75 ? '#ffe8a8' : '#fff5d8');
+      ctx.globalAlpha = isSavoryOil ? 0.14 + rand() * 0.22 : 0.08 + rand() * 0.14;
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      grad.addColorStop(0, col);
+      grad.addColorStop(0.6, col + '88');
+      grad.addColorStop(1, col + '00');
+      ctx.fillStyle = grad;
     } else {
-      ctx.fillStyle = shade;
+      ctx.fillStyle = rand() < 0.52 ? '#260b06' : '#ffe194';
+      ctx.globalAlpha = 0.11 + rand() * 0.30;
     }
+
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, 2 * Math.PI);
     ctx.fill();
     ctx.restore();
   }
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
   return texture;
 }
 
@@ -287,33 +330,45 @@ function drawWrappedText(
 
 export function createWrapLabelTexture(
   sku: ProductSKU,
-  formatLabel: '250g' | '380g'
+  formatLabel: '250g' | '380g',
+  highRes = false
 ): THREE.CanvasTexture {
-  const width = 1024;
-  const height = 512;
+  const logicalW = 1024;
+  const logicalH = 268;
+  const dpi = highRes ? 3 : 2;
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 536;
+  canvas.width = logicalW * dpi;
+  canvas.height = logicalH * dpi;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
     const { labelConfig } = sku;
     const ink = labelConfig.inkColor || '#1C1B18';
     const band = labelConfig.bandColor || sku.contentColor;
-    ctx.scale(2, 2);
+    ctx.scale(dpi, dpi);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
     ctx.fillStyle = '#fff7df';
-    ctx.fillRect(0, 0, width, 268);
+    ctx.fillRect(0, 0, logicalW, logicalH);
+
+    // Subtle laid cotton-paper fibers
     const rand = createRng(sku.id);
-    for (let i = 0; i < 8500; i++) {
-      ctx.fillStyle = 'rgba(78,46,12,0.065)';
-      ctx.fillRect(rand() * width, rand() * 268, rand() * 1.8, .65);
+    const fibers = highRes ? 11500 : 8000;
+    for (let i = 0; i < fibers; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(78,46,12,0.055)';
+      ctx.fillRect(rand() * logicalW, rand() * logicalH, 0.8 + rand() * 1.9, 0.55);
     }
+
+    // Crisp outer color bands and hairline inner frame
     ctx.fillStyle = band;
-    ctx.fillRect(0, 6, width, 4);
-    ctx.fillRect(0, 258, width, 4);
+    ctx.fillRect(0, 6, logicalW, 4);
+    ctx.fillRect(0, logicalH - 10, logicalW, 4);
     ctx.strokeStyle = band;
     ctx.lineWidth = 1;
-    ctx.strokeRect(0, 14, width, 240);
+    ctx.strokeRect(0, 14, logicalW, logicalH - 28);
+
+    // Front panel (x = 0..512)
     ctx.textAlign = 'center';
     ctx.fillStyle = ink;
     ctx.font = 'bold 18px Georgia, serif';
@@ -324,31 +379,31 @@ export function createWrapLabelTexture(
     ctx.fillText(sku.titleLines[0], 256, 159, 262);
     ctx.font = 'italic 39px Georgia, serif';
     ctx.fillText(sku.titleLines[1], 256, 199, 276);
-    ctx.font = 'bold 12px sans-serif';
+    ctx.font = 'bold 12px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText(`N A N C Y    ·    ${formatLabel}    ·    ${labelConfig.harvestYear}`, 256, 236);
 
-    // Back panel
-    ctx.scale(1, 268 / height);
-    const margin = 34;
-    const panelW = 512 - margin * 2;
-    const panelH = height - margin * 2;
-    const backLeft = 512 + margin;
-    const backRight = 1024 - margin;
-    const backInnerLeft = backLeft + 22;
-    const backInnerRight = backRight - 22;
-    const backInnerW = backInnerRight - backInnerLeft;
+    // Back panel (x = 512..1024) rendered at native crisp coordinates (zero vertical distortion!)
+    ctx.save();
+    const backLeft = 512 + 44;
+    const backRight = 1024 - 44;
+    const panelW = backRight - backLeft;
+    const topY = 24;
+    const panelH = logicalH - topY * 2;
+    const innerLeft = backLeft + 24;
+    const innerRight = backRight - 24;
+    const innerW = innerRight - innerLeft;
 
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(backLeft, margin, panelW, panelH);
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(backLeft, topY, panelW, panelH);
 
     ctx.fillStyle = band;
-    ctx.fillRect(backInnerLeft, 54, backInnerW, 4);
+    ctx.fillRect(innerLeft, topY + 12, innerW, 2.5);
 
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
-    ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('NUTRITION FACTS / 100G', backInnerLeft, 84);
+    ctx.font = '700 9.5px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('NUTRITION FACTS / 100G', innerLeft, topY + 29);
 
     const n = labelConfig.nutritionPer100g;
     const rows: [string, string][] = [
@@ -360,67 +415,74 @@ export function createWrapLabelTexture(
       ['Salt', `${n.saltGrams.toFixed(2)} g`],
     ];
 
-    let rowY = 114;
+    let rowY = topY + 46;
     for (let i = 0; i < rows.length; i += 1) {
       const [label, val] = rows[i];
       ctx.strokeStyle = 'rgba(28, 27, 24, 0.14)';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 0.7;
       ctx.beginPath();
-      ctx.moveTo(backInnerLeft, rowY + 8);
-      ctx.lineTo(backInnerRight, rowY + 8);
+      ctx.moveTo(innerLeft, rowY + 4.5);
+      ctx.lineTo(innerRight, rowY + 4.5);
       ctx.stroke();
 
       ctx.fillStyle = i === 3 ? 'rgba(28, 27, 24, 0.72)' : ink;
-      ctx.font = i === 3 ? '400 12px "Plus Jakarta Sans", system-ui, sans-serif' : '500 12px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = i === 3
+        ? '400 9px "Plus Jakarta Sans", system-ui, sans-serif'
+        : '500 9px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(label, i === 3 ? backInnerLeft + 12 : backInnerLeft, rowY);
+      ctx.fillText(label, i === 3 ? innerLeft + 10 : innerLeft, rowY);
 
       ctx.textAlign = 'right';
-      ctx.font = '600 12px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(val, backInnerRight, rowY);
+      ctx.font = '600 9px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(val, innerRight, rowY);
 
-      rowY += 28;
+      rowY += 15;
     }
 
     // Ingredients block
     ctx.fillStyle = ink;
     ctx.textAlign = 'left';
-    ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('INGREDIENTS', backInnerLeft, 304);
+    ctx.font = '700 8.5px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('INGREDIENTS', innerLeft, topY + 144);
 
     ctx.fillStyle = 'rgba(28, 27, 24, 0.85)';
-    ctx.font = '400 12px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '400 8.5px "Plus Jakarta Sans", system-ui, sans-serif';
     drawWrappedText(
       ctx,
       sku.ingredients.join(', ') + '.',
-      backInnerLeft,
-      324,
-      backInnerW,
-      17,
+      innerLeft,
+      topY + 157,
+      innerW,
+      11.5,
       3
     );
 
     // Footer provenance + weight
     ctx.strokeStyle = 'rgba(28, 27, 24, 0.22)';
+    ctx.lineWidth = 0.75;
     ctx.beginPath();
-    ctx.moveTo(backInnerLeft, 404);
-    ctx.lineTo(backInnerRight, 404);
+    ctx.moveTo(innerLeft, topY + 190);
+    ctx.lineTo(innerRight, topY + 190);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(28, 27, 24, 0.7)';
-    ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(28, 27, 24, 0.72)';
+    ctx.font = '500 8px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(labelConfig.batchCode + '  ·  ' + labelConfig.subtitleStamp, backInnerLeft, 434);
+    ctx.fillText(labelConfig.batchCode + '  ·  ' + labelConfig.subtitleStamp, innerLeft, topY + 206);
 
     ctx.fillStyle = ink;
-    ctx.font = '700 14px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = '700 10px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText(`NET WEIGHT ${formatLabel}`, backInnerRight, 434);
+    ctx.fillText(`NET ${formatLabel}`, innerRight, topY + 206);
+    ctx.restore();
   }
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.needsUpdate = true;

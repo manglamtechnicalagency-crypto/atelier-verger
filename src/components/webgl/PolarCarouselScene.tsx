@@ -13,6 +13,9 @@ export interface PolarCarouselSceneProps {
 }
 
 function isInteractiveDomTarget(target: EventTarget | null): boolean {
+  if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) {
+    return true;
+  }
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(

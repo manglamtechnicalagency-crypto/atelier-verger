@@ -47,6 +47,9 @@ export interface SceneBridgeState {
   cursorState: CursorState;
   viewport: ViewportInfo;
   dragRotationY: number;
+  dragRotationX: number;
+  zoomLevel: number;
+  pointerNorm: { x: number; y: number };
   targetScaleY: number;
   transitionProgress: number;
   isCanvasReady: boolean;
@@ -62,6 +65,9 @@ export interface SceneBridgeState {
   setCursorState: (cursorState: CursorState) => void;
   setViewport: (viewport: ViewportInfo) => void;
   setDragRotationY: (rotationY: number) => void;
+  setDragRotationX: (rotationX: number) => void;
+  setZoomLevel: (zoom: number) => void;
+  setPointerNorm: (x: number, y: number) => void;
   setTransitionProgress: (progress: number) => void;
   setCanvasReady: (ready: boolean) => void;
   setWebglFailed: (failed: boolean) => void;
@@ -83,6 +89,9 @@ export const useSceneBridge = create<SceneBridgeState>((set, get) => ({
     dpr: 1,
   },
   dragRotationY: 0,
+  dragRotationX: 0,
+  zoomLevel: 1.0,
+  pointerNorm: { x: 0, y: 0 },
   targetScaleY: 1.0,
   transitionProgress: 0,
   isCanvasReady: false,
@@ -132,6 +141,19 @@ export const useSceneBridge = create<SceneBridgeState>((set, get) => ({
   },
   setDragRotationY: (dragRotationY) => {
     if (get().dragRotationY !== dragRotationY) set({ dragRotationY });
+  },
+  setDragRotationX: (dragRotationX) => {
+    if (get().dragRotationX !== dragRotationX) set({ dragRotationX });
+  },
+  setZoomLevel: (zoomLevel) => {
+    const clamped = Math.max(1.0, Math.min(1.42, zoomLevel));
+    if (get().zoomLevel !== clamped) set({ zoomLevel: clamped });
+  },
+  setPointerNorm: (x, y) => {
+    const prev = get().pointerNorm;
+    if (Math.abs(prev.x - x) > 0.002 || Math.abs(prev.y - y) > 0.002) {
+      set({ pointerNorm: { x, y } });
+    }
   },
   setTransitionProgress: (transitionProgress) => {
     if (get().transitionProgress !== transitionProgress) {

@@ -6,9 +6,9 @@ import { useSceneBridge, type CursorState } from '@/lib/scene-bridge';
 function getCursorLabel(cursorState: CursorState): string | null {
   switch (cursorState) {
     case 'hover-jar':
-      return 'DRAG / EXPLORE';
+      return 'DRAG / TILT';
     case 'drag':
-      return 'ROTATING';
+      return 'INSPECTING';
     case 'explore':
       return 'VIEW JAR';
     default:

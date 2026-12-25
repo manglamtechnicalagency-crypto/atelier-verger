@@ -20,11 +20,13 @@ export interface JarMeshProps {
   opacityRef?: React.RefObject<number>;
   scaleMultiplierRef?: React.RefObject<number>;
   useBridgeScaleY?: boolean;
+  highRes?: boolean;
   interactive?: boolean;
   onSelect?: (slug: string) => void;
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
   onPointerOver?: (e: ThreeEvent<PointerEvent>) => void;
   onPointerOut?: (e: ThreeEvent<PointerEvent>) => void;
+  onDoubleClick?: (e: ThreeEvent<MouseEvent>) => void;
   groupRef?: React.RefObject<THREE.Group | null>;
 }
 
@@ -33,24 +35,29 @@ const defines = parts.map(part => ({ [part]: 1 }));
 
 export function JarMesh({
   sku, formatIndex = 0, scaleMultiplier = 1, opacity = 1,
-  opacityRef, scaleMultiplierRef, useBridgeScaleY = false,
-  interactive = false, onSelect, onPointerDown, onPointerOver, onPointerOut, groupRef,
+  opacityRef, scaleMultiplierRef, useBridgeScaleY = false, highRes = false,
+  interactive = false, onSelect, onPointerDown, onPointerOver, onPointerOut, onDoubleClick, groupRef,
 }: JarMeshProps) {
   const internalGroupRef = useRef<THREE.Group | null>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const { glassGeometry, lidGeometry, contentsGeometry, labelGeometry } = getSharedJarGeometries();
   const geometries = [contentsGeometry, glassGeometry, labelGeometry, lidGeometry];
   const format = sku.formats[formatIndex];
-  const pulp = useMemo(() => createPreserveTexture(sku), [sku]);
-  const label = useMemo(() => createWrapLabelTexture(sku, format.label), [sku, format.label]);
+  const pulp = useMemo(() => createPreserveTexture(sku, highRes), [sku, highRes]);
+  const label = useMemo(() => createWrapLabelTexture(sku, format.label, highRes), [sku, format.label, highRes]);
   useEffect(() => () => pulp.dispose(), [pulp]);
   useEffect(() => () => label.dispose(), [label]);
+
+  const contentColorVec = useMemo(() => new THREE.Color(sku.contentColor), [sku.contentColor]);
+  const pointerVec = useMemo(() => new THREE.Vector2(0, 0), []);
 
   const materials = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const uniforms = useMemo(() => parts.map(part => ({
     opacity: { value: 1 },
     surface: { value: part === 'PAPER' ? label : pulp },
-  })), [pulp, label]);
+    uPointer: { value: pointerVec },
+    uContentColor: { value: contentColorVec },
+  })), [pulp, label, pointerVec, contentColorVec]);
   const height = useRef<number>(format.scaleY);
   const shadow = useRef<THREE.ShaderMaterial>(null);
   const shadowPlane = useRef<THREE.Mesh>(null);
@@ -59,13 +66,21 @@ export function JarMesh({
     const group = internalGroupRef.current;
     if (!group) return;
     const bridge = useSceneBridge.getState();
+    const dt = delta > .2 ? 1 / 60 : Math.min(delta, .08);
     const mult = scaleMultiplierRef?.current ?? scaleMultiplier;
     const target = useBridgeScaleY ? bridge.targetScaleY : format.scaleY;
     height.current = bridge.reducedMotion ? target :
-      THREE.MathUtils.damp(height.current, target, 9, delta > .2 ? 1 / 60 : Math.min(delta, .08));
+      THREE.MathUtils.damp(height.current, target, 9, dt);
     group.scale.set(mult, height.current * mult, mult);
     const alpha = opacityRef?.current ?? opacity;
     group.visible = alpha > .001;
+
+    // Smooth live studio softbox sweep following pointer / tilt
+    const targetPx = bridge.reducedMotion ? 0 : bridge.pointerNorm.x;
+    const targetPy = bridge.reducedMotion ? 0 : bridge.pointerNorm.y;
+    pointerVec.x = THREE.MathUtils.damp(pointerVec.x, targetPx, 6, dt);
+    pointerVec.y = THREE.MathUtils.damp(pointerVec.y, targetPy, 6, dt);
+
     for (const material of materials.current) {
       if (material) material.uniforms.opacity.value = alpha;
     }
@@ -107,6 +122,7 @@ export function JarMesh({
       onPointerUp={interactive && onSelect ? handlePointerUp : undefined}
       onPointerOver={interactive ? onPointerOver : undefined}
       onPointerOut={interactive ? onPointerOut : undefined}
+      onDoubleClick={interactive ? onDoubleClick : undefined}
     >
       <mesh ref={shadowPlane} position={[0, -1.086, 0]} raycast={() => {}}>
         <planeGeometry args={[2.10, .34]} />
