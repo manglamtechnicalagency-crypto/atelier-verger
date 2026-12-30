@@ -24,12 +24,12 @@ export async function generateMetadata({
 
   if (!sku) {
     return {
-      title: 'Product Not Found — ATELIER VERGER',
+      title: 'Product Not Found — COPPERWOOD',
     };
   }
 
   return {
-    title: `${sku.name} — ATELIER VERGER`,
+    title: `${sku.name} — COPPERWOOD`,
     description: `${sku.subtitle}. ${sku.origin}.`,
   };
 }

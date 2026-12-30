@@ -23,21 +23,31 @@ const jakarta = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
+const DEFAULT_SITE_URL = 'https://copperwoodpantry.pages.dev';
+
+function getSiteMetadataBase(): URL {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!raw) return new URL(DEFAULT_SITE_URL);
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL(DEFAULT_SITE_URL);
+  }
+}
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://atelier-verger.pages.dev',
-  ),
+  metadataBase: getSiteMetadataBase(),
   title: {
-    default: 'ATELIER VERGER — Artisanal Preserves',
-    template: '%s — ATELIER VERGER',
+    default: 'COPPERWOOD — Artisanal Preserves',
+    template: '%s — COPPERWOOD',
   },
   description:
-    'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass in Lorraine.',
-  applicationName: 'ATELIER VERGER',
+    'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass.',
+  applicationName: 'COPPERWOOD',
   keywords: [
     'artisanal preserves',
     'fruit preserves',
-    'Lorraine',
+    'orchard pantry',
     'small-batch food',
   ],
   alternates: {
@@ -47,24 +57,24 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: '/',
-    siteName: 'ATELIER VERGER',
-    title: 'ATELIER VERGER — Artisanal Preserves',
+    siteName: 'COPPERWOOD',
+    title: 'COPPERWOOD — Artisanal Preserves',
     description:
-      'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass in Lorraine.',
+      'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass.',
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'ATELIER VERGER artisanal preserves from Lorraine',
+        alt: 'COPPERWOOD artisanal preserves',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'ATELIER VERGER — Artisanal Preserves',
+    title: 'COPPERWOOD — Artisanal Preserves',
     description:
-      'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass in Lorraine.',
+      'Small-batch fruit preserves and orchard condiments, cooked slowly and jarred in glass.',
     images: ['/og-image.png'],
   },
 };

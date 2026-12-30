@@ -20,7 +20,7 @@ export function MoreProductsGrid({
   return (
     <section
       id="more-products"
-      aria-label="More preserves from Atelier Verger"
+      aria-label="More preserves from Copperwood"
       className="relative z-auto border-t border-hairline bg-cream py-16 md:py-24"
     >
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 md:px-12">

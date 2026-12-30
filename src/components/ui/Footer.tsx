@@ -87,10 +87,10 @@ export function Footer() {
                 Direct Allocation &amp; Wholesale
               </p>
               <a
-                href="mailto:atelier@atelierverger.fr"
+                href="mailto:hello@copperwoodpantry.com"
                 className="mt-2 inline-flex items-center gap-2 rounded-full border border-mustard/80 px-5 py-2 text-xs uppercase tracking-[0.16em] text-mustard transition-colors hover:bg-mustard hover:text-ink"
               >
-                Write to us · atelier@atelierverger.fr
+                Write to us · hello@copperwoodpantry.com
               </a>
             </div>
           </div>
@@ -99,7 +99,7 @@ export function Footer() {
         {/* Oversized Mustard Display Wordmark */}
         <div className="pt-10 md:pt-12">
           <div className="font-serif text-[clamp(2.75rem,10.5vw,9.5rem)] font-medium uppercase leading-[0.88] tracking-[-0.02em] text-mustard select-none">
-            ATELIER VERGER
+            COPPERWOOD
           </div>
           <div className="mt-5 flex flex-col gap-2 text-[11px] uppercase tracking-[0.16em] text-cream sm:flex-row sm:items-center sm:justify-between">
             <span>Artisanal Preserves · Lorraine &amp; Mediterranean</span>

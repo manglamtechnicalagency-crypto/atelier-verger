@@ -13,88 +13,57 @@ export function SceneCanvasLoader() {
     if (shouldLoad) return;
 
     let cancelled = false;
-    let idleId: number | null = null;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    let observer: IntersectionObserver | null = null;
-
     const activate = () => {
       if (cancelled) return;
       cancelled = true;
       setShouldLoad(true);
     };
 
-    const scheduleIdleActivate = () => {
-      if (cancelled) return;
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        idleId = window.requestIdleCallback(
-          () => {
-            activate();
-          },
-          { timeout: 120 }
-        );
-      } else {
-        timeoutId = setTimeout(activate, 120);
-      }
+    const opts: AddEventListenerOptions = {
+      once: true,
+      passive: true,
+      capture: true,
     };
 
-    const interactionEvents: (keyof WindowEventMap)[] = [
-      'pointerdown',
-      'wheel',
-      'keydown',
-      'touchstart',
-    ];
+    window.addEventListener('pointerdown', activate, opts);
+    window.addEventListener('wheel', activate, opts);
+    window.addEventListener('keydown', activate, opts);
+    window.addEventListener('touchstart', activate, opts);
 
-    const onFirstInteraction = () => {
-      activate();
-    };
+    // Load shortly after mount/paint so first frame stays responsive.
+    const fallbackId = window.setTimeout(activate, 120);
 
-    for (let i = 0; i < interactionEvents.length; i += 1) {
-      window.addEventListener(interactionEvents[i], onFirstInteraction, {
-        once: true,
-        passive: true,
-        capture: true,
-      });
-    }
-
+    let observer: IntersectionObserver | undefined;
+    let idleId: number | undefined;
     const el = containerRef.current;
     if (el && typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver(
         (entries) => {
-          for (let i = 0; i < entries.length; i += 1) {
-            if (entries[i].isIntersecting) {
-              scheduleIdleActivate();
-              observer?.disconnect();
-              break;
+          if (entries.some((entry) => entry.isIntersecting)) {
+            if ('requestIdleCallback' in window) {
+              idleId = window.requestIdleCallback(activate, { timeout: 120 });
+            } else {
+              activate();
             }
+            observer?.disconnect();
           }
         },
         { threshold: 0.01 }
       );
       observer.observe(el);
-    } else {
-      scheduleIdleActivate();
     }
-
-    // Hard 120ms fallback in case IntersectionObserver delays on headless/background tabs.
-    const fallbackId = setTimeout(activate, 120);
 
     return () => {
       cancelled = true;
-      if (observer) observer.disconnect();
-      if (
-        idleId !== null &&
-        typeof window !== 'undefined' &&
-        'cancelIdleCallback' in window
-      ) {
+      observer?.disconnect();
+      if (idleId !== undefined && 'cancelIdleCallback' in window) {
         window.cancelIdleCallback(idleId);
       }
-      if (timeoutId !== null) clearTimeout(timeoutId);
-      clearTimeout(fallbackId);
-      for (let i = 0; i < interactionEvents.length; i += 1) {
-        window.removeEventListener(interactionEvents[i], onFirstInteraction, {
-          capture: true,
-        });
-      }
+      window.clearTimeout(fallbackId);
+      window.removeEventListener('pointerdown', activate, { capture: true });
+      window.removeEventListener('wheel', activate, { capture: true });
+      window.removeEventListener('keydown', activate, { capture: true });
+      window.removeEventListener('touchstart', activate, { capture: true });
     };
   }, [shouldLoad]);
 

@@ -66,14 +66,14 @@ export function Header() {
           <div className="hidden sm:flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-ink-muted">
             <span className="hidden sm:inline">N° 06</span>
             <span className="hidden md:inline text-ink/30">·</span>
-            <span className="hidden md:inline">Nancy, Lorraine</span>
+            <span className="hidden md:inline">Small-Batch Pantry</span>
           </div>
 
           {/* Centered fine-line jar mark + ATELIER VERGER wordmark */}
           <Link
             href="/"
             className="group inline-flex items-center gap-1.5 sm:gap-2.5 text-ink transition-opacity hover:opacity-75"
-            aria-label="ATELIER VERGER Home"
+            aria-label="COPPERWOOD Home"
           >
             <svg
               width="20"
@@ -117,7 +117,7 @@ export function Header() {
               />
             </svg>
             <span className="font-serif text-[clamp(12px,4vw,16px)] font-medium uppercase tracking-[0.08em] sm:tracking-[0.16em] sm:text-lg">
-              ATELIER VERGER
+              COPPERWOOD
             </span>
           </Link>
 
@@ -160,7 +160,7 @@ export function Header() {
           id="atelier-menu-drawer"
           role="dialog"
           aria-modal="true"
-          aria-label="Atelier navigation menu"
+          aria-label="Copperwood navigation menu"
           className="fixed inset-0 z-50 flex justify-end pointer-events-auto"
         >
           <button
@@ -253,17 +253,17 @@ export function Header() {
 
             <div className="mt-8 border-t border-hairline pt-5 text-xs leading-relaxed text-ink-muted">
               <p className="font-medium uppercase tracking-[0.16em] text-ink">
-                Atelier Verger — Nancy
+                Copperwood — Orchard House
               </p>
               <p className="mt-1">
                 14 Orchard Lane, 54000 Nancy, France. Open copper-basin
                 preserves prepared in small seasonal lots.
               </p>
               <a
-                href="mailto:atelier@atelierverger.fr"
+                href="mailto:hello@copperwoodpantry.com"
                 className="mt-2 inline-block border-b border-ink/40 pb-0.5 text-[11px] uppercase tracking-[0.14em] text-ink transition-colors hover:border-terracotta hover:text-terracotta"
               >
-                atelier@atelierverger.fr
+                hello@copperwoodpantry.com
               </a>
             </div>
           </div>

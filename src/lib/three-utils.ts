@@ -372,7 +372,7 @@ export function createWrapLabelTexture(
     ctx.textAlign = 'center';
     ctx.fillStyle = ink;
     ctx.font = 'bold 18px Georgia, serif';
-    ctx.fillText('A T E L I E R   V E R G E R', 256, 43);
+    ctx.fillText('C O P P E R W O O D', 256, 43);
     drawProduce(ctx, sku);
     ctx.fillStyle = ink;
     ctx.font = '34px Georgia, serif';
@@ -380,7 +380,7 @@ export function createWrapLabelTexture(
     ctx.font = 'italic 39px Georgia, serif';
     ctx.fillText(sku.titleLines[1], 256, 199, 276);
     ctx.font = 'bold 12px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(`N A N C Y    ·    ${formatLabel}    ·    ${labelConfig.harvestYear}`, 256, 236);
+    ctx.fillText(`O R C H A R D    ·    ${formatLabel}    ·    ${labelConfig.harvestYear}`, 256, 236);
 
     // Back panel (x = 512..1024) rendered at native crisp coordinates (zero vertical distortion!)
     ctx.save();

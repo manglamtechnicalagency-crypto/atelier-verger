@@ -4,7 +4,7 @@ import { ATELIER_CATALOG } from '@/config/catalog';
 export const dynamic = 'force-static';
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://atelier-verger.pages.dev';
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://copperwoodpantry.pages.dev';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const products: MetadataRoute.Sitemap = ATELIER_CATALOG.map((sku) => ({
